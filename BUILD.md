@@ -1,7 +1,7 @@
 # 鸿蒙版构建与排查指南
 
-本工程把**两个独立来源**合并成一个可安装的 HAP。理解这两者的边界，是排查问题的前提——
-很多"应用起不来"的现象，本质是两个源之间没接上。
+本工程的 HAP 由**两个仓库合并**而来，外加一个壳工程承载。搞清楚谁出什么，是排查问题的前提——
+很多「应用起不来」的现象，本质是这几个组件没接上。
 
 本文档覆盖：产物构成、从零复现构建、真机运行、故障排查，以及合并回 `main` 的注意事项。
 
@@ -10,77 +10,88 @@
 
 ---
 
-## 这个 HAP 由什么组成
+## 这个 HAP 是怎么来的
 
-### 两个来源
+**一句话：官方源码 + 解锁补丁 = 解锁内核，再装进鸿蒙壳工程打成 HAP。**
 
-| | 源 A：鸿蒙壳 | 源 B：思源本体 |
+### 两个源，各出一半
+
+| | [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock) | [`siyuan-note/siyuan`](https://github.com/siyuan-note/siyuan) |
 |---|---|---|
-| **仓库** | [`siyuan-note/siyuan-harmony`](https://github.com/siyuan-note/siyuan-harmony) | [`siyuan-note/siyuan`](https://github.com/siyuan-note/siyuan) |
-| **语言** | ArkTS + C++ | Go + TypeScript |
-| **提供什么** | 应用骨架：Ability、页面路由、权限、NAPI 桥、应用清单与图标 | 真正的功能：Go 内核（HTTP 服务 / SQLite / 块模型）+ Web 前端（编辑器 UI） |
-| **产物形态** | `ets/modules.abc`、`libs/arm64-v8a/libentry.so`、`resources.index`、`module.json` | `libs/arm64-v8a/libkernel.so`、`resources/rawfile/app.zip` |
-| **本工程版本** | 3.8.12 基线 | 内核源码 `v3.8.12` 标签 |
-| **改动方式** | 本分支直接修改（见第七节） | 不改源码，只编译并在编译参数上适配 OHOS |
+| **角色** | 出「改造」 | 出「原版代码」 |
+| **版本** | 3.6.5（较旧） | 3.8.12（最新） |
+| **提供什么** | 解锁补丁、遥测替换、鸿蒙编译入口 | 完整内核源码、Web 前端 |
 
-一句话区分：**壳决定"应用怎么被系统和用户碰到"，思源本体决定"打开后能做什么"。**
+解锁仓库本身是一个完整的 fork，但停在 3.6.5。所以**不是直接拿它编译**，而是：
 
-### 合成流程
+> 取官方最新的 3.8.12 源码，把解锁仓库的补丁重新打上去。
 
-```
-源 A：siyuan-harmony（鸿蒙壳）
-  │  entry/src/main/ets/      ArkTS 页面、Ability、路由
-  │  entry/src/main/cpp/      NAPI 桥 → 编译出 libentry.so
-  │  resources/ + module.json5 清单、图标、权限
-  │
-  ├──────────────┐
-  │              │
-  │        hvigor assembleHap
-  │              │
-  │              ▼
-  │        ┌─────────────┐
-  │        │     HAP     │  约 114 MB
-  │        └─────────────┘
-  │              ▲
-  │              │
-  └──────────────┘
-                 │
-源 B：siyuan（思源本体）
-  │  kernel/  ──交叉编译──►  entry/libs/arm64-v8a/libkernel.so   （约 148 MB）
-  │  app/     ──前端构建──►  entry/src/main/resources/rawfile/app.zip（约 65 MB）
-  │
-  └──► 拷入壳工程对应目录，hvigor 一并打包
-```
+这样既有最新功能，又保留解锁改造。
 
-关键点：**源 B 不参与源 A 的编译**。它只是把两个成品文件"放进"壳工程的指定目录，
-hvigor 再按普通资源打包。所以内核或前端出问题，不会在编译期暴露，只会在运行时暴露。
-
-### 运行时怎么协作
+### 五步合成
 
 ```
-HAP 启动
-  └─ EntryAbility（壳）
-       ├─ 解压 app.zip → filesDir/app/          ← 源 B 的前端
-       ├─ 加载 libentry.so（NAPI 桥）           ← 源 A 的原生层
-       │    └─ 内部依赖 libkernel.so            ← 源 B 的内核
-       ├─ libkernel.so 启动本地 HTTP 服务（随机端口）
-       └─ WebView 加载 filesDir/app/index.html
-            └─ 前端通过 http://127.0.0.1:<port> 与内核通信
+① siyuan 官方 3.8.12 源码
+        │  打 4 个补丁（来自 siyuan-unlock）
+        ▼
+② 解锁版内核源码
+        │  Go + OHOS NDK 交叉编译
+        ▼
+③ libkernel.so（解锁内核，约 148 MB）
+        │  连同前端 app.zip 一起放入
+        ▼
+④ siyuan-harmony 壳工程
+        │  hvigor assembleHap
+        ▼
+⑤ HAP（约 114 MB，可安装）
 ```
 
-这条链路断在任一环，表现都是"停在启动图"或"白屏"，所以第八节按现象给了排查表。
+第 ④ 步的壳工程是第三个组件，但它**不参与内核编译**，只负责 Ability、页面、权限、
+NAPI 桥，以及把 ③ 和 `app.zip` 装进去打包。所以内核或前端出问题，编译期不会报错，
+只在运行时暴露——这是之前排查很久的根本原因。
 
-### 版本对应关系
+### 四个补丁分别做什么
 
-| 组件 | 版本 | 备注 |
+| 补丁 | 改哪里 | 效果 |
 |---|---|---|
-| 壳工程 | 3.8.12 基线 | `siyuan-harmony` 仓库 |
-| 内核 | `v3.8.12` | 从 `siyuan` 仓库 tag 交叉编译 |
-| 前端资源 | **3.8.11** | 取自本机桌面版 `C:\Program Files\SiYuan\resources` |
+| `default-config` | 内核 `conf/` | 默认配置改为适合自用（外观、同步） |
+| `disable-update` | 内核 `model/updater*.go`、`conf/system.go` | 关闭版本检查与自动更新 |
+| `mock-vip-user` | 内核 `api/setting.go`、`model/cloud_*.go` | 接口认为当前是付费用户，解锁订阅功能 |
+| `anonymous-telemetry` | 内核 `api/usage_telemetry*`、`apicontract/` | 遥测改为匿名实现，不外发 |
 
-> **版本差一个点需要留意**：前端 3.8.11 + 内核 3.8.12，实测可正常运行（前端向后兼容）。
-> 若要严格对齐，用 3.8.12 桌面版资源重新打 `app.zip`，或用源码构建前端，
-> 然后重跑第四节构建。两者不匹配时的典型表现是页面能出来但部分功能报错。
+上游还有两个**纯前端补丁**，本工程没有套用：
+
+- `hide-account-entry` —— 隐藏账号入口，改 `app/src/layout/topBar.ts` 等
+- `qingyu-storage` —— 替换为青云存储，改 `app/src/config/tabs/*.ts`
+
+这两个改的是 `app/` 下的 TypeScript，**必须重新编译前端才生效**。本工程的 `app.zip`
+取自官方桌面版安装包（未改前端），所以不需要也打不上。若要启用，需先用仓库里的
+`scripts/apply-qingyu-storage.sh` 处理前端再构建前端产物。
+
+### 版本对照
+
+| 组件 | 版本 | 来源 |
+|---|---|---|
+| 内核 | `v3.8.12` | 官方源码 + 4 个补丁 |
+| 壳工程 | 3.8.12 基线 | `siyuan-harmony` |
+| 前端资源 | **3.8.11** | 本机桌面版 `resources` |
+
+> **注意差一个点**：前端 3.8.11 + 内核 3.8.12，实测可正常运行（前端向后兼容）。
+> 若出现「页面能出来但部分功能报错」，优先怀疑这里。要对齐就用 3.8.12 桌面版资源
+> 重打 `app.zip`。
+
+### 运行时怎么串起来
+
+```
+EntryAbility（壳）
+  ├─ 解压 app.zip → filesDir/app/      前端
+  ├─ 加载 libentry.so（NAPI 桥）       壳的原生层
+  │    └─ 依赖 libkernel.so            解锁内核
+  ├─ 内核启动本地 HTTP 服务
+  └─ WebView 加载前端，通过 127.0.0.1:<port> 与内核通信
+```
+
+任一环断掉，表现都是「停在启动图」或「白屏」，按第七节的现象表排查。
 
 ---
 
@@ -110,17 +121,17 @@ HAP 启动
 
 | 文件 | 目标路径 | 体积 | 来源 |
 |---|---|---|---|
-| `libkernel.so` | `entry/libs/arm64-v8a/` | ~148 MB | 源 B，内核源码交叉编译（2.1） |
+| `libkernel.so` | `entry/libs/arm64-v8a/` | ~148 MB | 官方源码 + 补丁，交叉编译（2.1） |
 | `libc++_shared.so` | `entry/libs/arm64-v8a/` | ~1 MB | OHOS NDK `native/llvm/lib/aarch64-linux-ohos/` |
-| `libonnxruntime.so` | `entry/libs/arm64-v8a/` | 12 KB ~ 数十 MB | 源 B，OCR 运行时或占位桩（2.2） |
+| `libonnxruntime.so` | `entry/libs/arm64-v8a/` | 12 KB ~ 数十 MB | 官方 OCR 运行时，或占位桩（2.2） |
 | `liblog.so` | `entry/libs/arm64-v8a/` | ~12 KB | 自建日志适配库（2.3）**必需** |
-| `app.zip` | `entry/src/main/resources/rawfile/` | ~65 MB | 源 B，前端资源打包（2.4） |
+| `app.zip` | `entry/src/main/resources/rawfile/` | ~65 MB | 官方桌面版资源打包（2.4） |
 
 `libentry.so` 由 `entry/src/main/cpp` 自动编译，无需预置。
 
 ### 2.1 libkernel.so
 
-交叉编译入口在源 B 的 `kernel/harmony/build.sh`。关键参数与理由：
+交叉编译入口在官方源码的 `kernel/harmony/build.sh`。关键参数与理由：
 
 ```bash
 GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
@@ -195,7 +206,7 @@ int __android_log_vprint(int prio, const char *tag, const char *fmt, va_list ap)
 
 ### 2.4 app.zip
 
-源 B 的前端资源，来自桌面版安装目录 `resources/` 下四个子目录：
+前端资源取自官方桌面版安装目录 `resources/` 下四个子目录：
 
 ```
 appearance/   guide/   stage/   changelogs/
