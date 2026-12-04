@@ -9,13 +9,34 @@
 > import fix, and startup error fallbacks. All changes are listed in
 > [BUILD.md](BUILD.md) and kept minimal so the branch can be merged back into `main`.
 >
-> * What the HAP is made of — **two repos merged**:
->   [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock) patches applied to
->   upstream [`siyuan-note/siyuan`](https://github.com/siyuan-note/siyuan) source, packaged
->   into this shell project. Build guide and troubleshooting: **[BUILD.md](BUILD.md)**
+> * What this HAP is made of: **[What the HAP is made of](#what-the-hap-is-made-of)**
 > * Prebuilt unsigned HAP: **[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
 > * `entry/libs/*.so` and `rawfile/app.zip` are **not** tracked in Git (size); see
 >   [BUILD.md § 2](BUILD.md#二仓库缺失的二进制文件) before building from a fresh clone.
+
+## What the HAP is made of
+
+The installer in [Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)
+is not produced by this repository alone. It is assembled from three parts:
+
+| Part | Role |
+| --- | --- |
+| [`siyuan-note/siyuan`](https://github.com/siyuan-note/siyuan) v3.8.12 | Upstream source: the web frontend and the Go kernel |
+| [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock) | Patch set applied on top of the upstream source (unlocked build) |
+| This repository, `siyuan-harmony` | HarmonyOS shell: ArkTS container, native module bridge, HAP packaging |
+
+In one line: **upstream source + unlock patches = unlocked kernel, then packaged into a HAP
+by this shell project.**
+
+Build order:
+
+1. Fetch the siyuan v3.8.12 source tree
+2. Apply the unlock patches to it
+3. Cross-compile the Go kernel into `libkernel.so`
+4. Pack the frontend resources into `entry/src/main/resources/rawfile/app.zip`
+5. Build this shell project with hvigor, then sign
+
+Steps, parameters and pitfalls: [BUILD.md](BUILD.md).
 
 ## Overview
 

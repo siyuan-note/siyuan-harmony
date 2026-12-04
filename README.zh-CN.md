@@ -8,13 +8,33 @@
 > 随包 `liblog.so`、原生模块导入方式、启动失败兜底。全部改动在
 > [BUILD.md](BUILD.md) 中逐条列出，并刻意保持最小化，便于合并回 `main`。
 >
-> * HAP 的组成 —— **两个仓库合并**：
->   [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock) 的解锁补丁打到官方
->   [`siyuan-note/siyuan`](https://github.com/siyuan-note/siyuan) 源码上，再装入本壳工程。
->   构建步骤与故障排查：**[BUILD.md](BUILD.md)**
+> * 这个 HAP 由什么组成：**[这个 HAP 是怎么来的](#这个-hap-是怎么来的)**
 > * 预编译未签名 HAP：**[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
 > * `entry/libs/*.so` 与 `rawfile/app.zip` **未**纳入 Git（体积原因），从全新克隆构建前
 >   请先看 [BUILD.md 第二节](BUILD.md#二仓库缺失的二进制文件)。
+
+## 这个 HAP 是怎么来的
+
+[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12) 里的安装包
+不是只由本仓库构建出来的，它由三部分合成：
+
+| 组成部分 | 作用 |
+| --- | --- |
+| [`siyuan-note/siyuan`](https://github.com/siyuan-note/siyuan) v3.8.12 | 官方源码：网页前端 + Go 内核 |
+| [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock) | 解锁补丁：打在官方源码上，得到解锁版内核 |
+| 本仓库 `siyuan-harmony` | 鸿蒙壳工程：ArkTS 容器、原生模块桥接、打包成 HAP |
+
+一句话：**官方源码 + 解锁补丁 = 解锁内核，再由本壳工程打成 HAP。**
+
+构建顺序：
+
+1. 取 siyuan v3.8.12 源码
+2. 把 unlock 补丁打到源码上
+3. 将 Go 内核交叉编译成 `libkernel.so`
+4. 前端资源打包成 `entry/src/main/resources/rawfile/app.zip`
+5. 用 hvigor 编译本壳工程，再签名
+
+具体步骤、编译参数和踩过的坑见 [BUILD.md](BUILD.md)。
 
 ## 概述
 
