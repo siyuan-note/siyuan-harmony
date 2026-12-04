@@ -1,5 +1,13 @@
 [English](README.md)
 
+> [!WARNING]
+> **本项目是思源笔记的「解锁版」非官方分支，与 b3log / siyuan-note 官方无关，也未获授权。**
+>
+> * 补丁来自社区解锁补丁集 [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock)
+> * 本仓库只提供鸿蒙（HarmonyOS）客户端外壳与构建产物，**不提供**任何官方云服务
+> * 仅供个人学习与自用，请勿商用或二次分发；长期使用建议
+>   [购买官方订阅](https://b3log.org/siyuan/pricing.html)支持开发者
+
 > [!NOTE]
 > **本仓库 `harmony-3.8.12` 分支，已完成构建与真机验证。**
 >
@@ -12,6 +20,37 @@
 > * 预编译未签名 HAP：**[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
 > * `entry/libs/*.so` 与 `rawfile/app.zip` **未**纳入 Git（体积原因），从全新克隆构建前
 >   请先看 [BUILD.md 第二节](BUILD.md#二仓库缺失的二进制文件)。
+
+## 🔓 解锁版说明
+
+本项目是**思源笔记的解锁版（unlock）非官方分支**：取官方 3.8.12 源码，打上社区补丁集
+[`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock)，再由本鸿蒙壳工程打成 HAP。
+
+**与官方的关系**：非官方、未获 b3log / siyuan-note 授权，与官方发行版无关。本仓库只提供
+鸿蒙客户端外壳与构建产物，**不提供**任何官方云服务。
+
+### 已应用的补丁
+
+| 补丁 | 作用 | 状态 |
+| --- | --- | --- |
+| `mock-vip-user` | 内核内置本地免登录身份，替代官方会员校验 | ✅ 已应用 |
+| `anonymous-telemetry` | 遥测匿名化，只上报聚合数据 | ✅ 已应用 |
+| `disable-update` | 关闭自动更新检查与安装包下载 | ✅ 已应用 |
+| `default-config` | 默认中文界面，关闭按钮改为最小化 | ✅ 已应用 |
+| `hide-account-entry` | 隐藏账号登录入口 | ❌ 未应用（需重编前端） |
+| `qingyu-storage` | 用自建 S3 替代官方云存储 | ❌ 未应用（需重编前端） |
+
+### 这意味着什么
+
+* **账号与同步**：登录页仍会显示（账号入口没有隐藏）；不登录也能正常使用本地功能
+* **云端服务**：官方云同步、云端 AI 依赖官方账号与服务端，本包**不提供**这些能力
+* **自动更新**：已关闭，升级需要重新下载安装包
+* **与官方版共存**：鸿蒙包名是第三方的 `org.b3log.siyuan.ho`，可与官方版同时安装
+
+### 合规提示
+
+解锁版绕过了官方会员校验，仅供个人学习、研究、自用。请勿用于商业用途或二次分发。
+如果长期使用思源，建议[购买官方订阅](https://b3log.org/siyuan/pricing.html)支持开发者。
 
 ## 这个 HAP 是怎么来的
 

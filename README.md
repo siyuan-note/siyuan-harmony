@@ -1,5 +1,13 @@
 [中文](README.zh-CN.md)
 
+> [!WARNING]
+> **This is an unofficial "unlock" build of SiYuan — not affiliated with, or authorised by, b3log / siyuan-note.**
+>
+> * Patch set comes from [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock), a community unlock patch set
+> * This repository only provides the HarmonyOS shell and its build output; **no official cloud service** is included
+> * For personal study and self-use only. Do not redistribute commercially. Please
+>   [buy an official subscription](https://b3log.org/siyuan/pricing.html) if you use it daily
+
 > [!NOTE]
 > **This is the `harmony-3.8.12` branch of a fork — build- and device-verified.**
 >
@@ -13,6 +21,43 @@
 > * Prebuilt unsigned HAP: **[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
 > * `entry/libs/*.so` and `rawfile/app.zip` are **not** tracked in Git (size); see
 >   [BUILD.md § 2](BUILD.md#二仓库缺失的二进制文件) before building from a fresh clone.
+
+## Unlock build
+
+This project is an **unlocked (unofficial) fork of SiYuan**: upstream 3.8.12 source, the community
+patch set [`appdev/siyuan-unlock`](https://github.com/appdev/siyuan-unlock) applied on top, then
+packaged into a HAP by this HarmonyOS shell.
+
+**Relationship to upstream**: not official, not authorised by b3log / siyuan-note, unrelated to the
+official release. This repository ships the HarmonyOS shell and build output only, and provides
+**no official cloud service**.
+
+### Patches applied
+
+| Patch | Effect | Status |
+| --- | --- | --- |
+| `mock-vip-user` | Kernel keeps a local account-free identity in place of the official membership check | Applied |
+| `anonymous-telemetry` | Telemetry anonymised, aggregates only | Applied |
+| `disable-update` | Auto update check and installer download disabled | Applied |
+| `default-config` | Defaults to Chinese UI, close button minimises instead of quitting | Applied |
+| `hide-account-entry` | Hides the account login entry | Not applied (needs frontend rebuild) |
+| `qingyu-storage` | Replaces official cloud storage with self-hosted S3 | Not applied (needs frontend rebuild) |
+
+### What this means
+
+* **Account & sync** — the login page is still shown (account entry is not hidden); local features
+  work without signing in
+* **Cloud services** — official sync and cloud AI depend on the official account and servers; this
+  build does not provide them
+* **Updates** — disabled; upgrading means downloading a new package
+* **Shell integration** — on HarmonyOS, `org.b3log.siyuan.ho` is a third-party bundle id, so the
+  official app and this one can coexist
+
+### Notice
+
+The unlock build bypasses the official membership check. Use it for personal study and testing
+only; do not use it commercially or redistribute it. If you rely on SiYuan daily, please
+[buy an official subscription](https://b3log.org/siyuan/pricing.html) to support its development.
 
 ## What the HAP is made of
 
