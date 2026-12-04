@@ -149,9 +149,9 @@ export default class ShorthandAbility extends UIAbility {
       }
 
       const file = fileIo.openSync(record.uri, fileIo.OpenMode.READ_ONLY);
-      let baseName = napi.filepathBase(record.uri);
+      let baseName: string = napi.filepathBase(record.uri) as string;
       baseName = napi.filterUploadFileName(baseName);
-      const fileName = napi.assetName(baseName);
+      const fileName: string = napi.assetName(baseName) as string;
       const destPath = assetsDir + fileName;
       const outFile =
         fileIo.openSync(destPath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);

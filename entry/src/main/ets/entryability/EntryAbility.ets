@@ -76,15 +76,40 @@ export default class EntryAbility extends UIAbility {
       hilog.error(0x0000, "siyuan", "set main window system bar failed: " + e);
     }
 
-    await Utils.initAppearance(this);
+    try {
+      await Utils.initAppearance(this);
+      hilog.info(0x0000, "siyuan", "init appearance done");
+    } catch (e) {
+      hilog.error(0x0000, "siyuan", "init appearance failed, continue startup: " + e);
+      AppStorage.setOrCreate('startupError', 'initAppearance: ' + e);
+    }
 
-    if (Utils.isFirstRun(this)) {
+    let firstRun = true;
+    try {
+      firstRun = Utils.isFirstRun(this);
+    } catch (e) {
+      hilog.error(0x0000, "siyuan", "detect first run failed: " + e);
+    }
+
+    if (firstRun) {
       hilog.info(0x0000, "siyuan", "loading agreement");
-      windowStage.loadContent("pages/Agreement");
+      try {
+        await windowStage.loadContent("pages/Agreement");
+      } catch (e) {
+        hilog.error(0x0000, "siyuan", "load agreement page failed, fallback to main: " + e);
+        AppStorage.setOrCreate('startupError', 'loadContent(Agreement): ' + e);
+        await windowStage.loadContent("pages/Main");
+      }
     } else {
       hilog.info(0x0000, "siyuan", "loading main");
-      windowStage.loadContent("pages/Main");
+      try {
+        await windowStage.loadContent("pages/Main");
+      } catch (e) {
+        hilog.error(0x0000, "siyuan", "load main page failed: " + e);
+        AppStorage.setOrCreate('startupError', 'loadContent(Main): ' + e);
+      }
     }
+    hilog.info(0x0000, "siyuan", "content loaded");
   }
 
   onWindowStageDestroy(): void {

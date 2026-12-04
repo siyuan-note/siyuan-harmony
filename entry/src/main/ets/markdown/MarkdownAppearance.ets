@@ -28,7 +28,7 @@ export class MarkdownAppearance {
     this.grantEpoch++;
     this.tokens.clear();
     try {
-      const raw = await kernel.resolveMarkdownAppearance(this.handle, JSON.stringify(preferences), patch ? JSON.stringify(patch) : '');
+      const raw: string = await kernel.resolveMarkdownAppearance(this.handle, JSON.stringify(preferences), patch ? JSON.stringify(patch) : '') as string;
       if (this.closed || generation !== this.generation) throw new Error('Workspace appearance closed');
       const result = JSON.parse(raw) as MarkdownAppearanceResult;
       const tokens: Set<string> = new Set();
@@ -52,7 +52,7 @@ export class MarkdownAppearance {
     if (!new RegExp('^[a-f0-9]{48}$').test(token) || !this.tokens.has(token)) return undefined;
     const grantEpoch = this.grantEpoch;
     try {
-      const bytes = await kernel.readMarkdownAppearanceFont(this.handle, token);
+      const bytes: ArrayBuffer = await kernel.readMarkdownAppearanceFont(this.handle, token) as ArrayBuffer;
       return !this.closed && !this.resolving && grantEpoch === this.grantEpoch && this.tokens.has(token) ? new Uint8Array(bytes) : undefined;
     } catch (error) { return undefined; }
   }

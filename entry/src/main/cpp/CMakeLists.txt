@@ -25,5 +25,10 @@ if(NOT EXISTS ${OCR_RUNTIME})
     message(FATAL_ERROR "Missing Harmony OCR runtime: run siyuan/scripts/build-ocr-harmony.py for ${OHOS_ARCH}")
 endif()
 add_library(onnxruntime SHARED IMPORTED)
-set_target_properties(onnxruntime PROPERTIES IMPORTED_LOCATION ${OCR_RUNTIME})
+# 与 libkernel 同理：不写构建机绝对路径，只按库名记录运行时依赖。
+set_target_properties(onnxruntime
+    PROPERTIES
+    IMPORTED_NO_SONAME TRUE
+    IMPORTED_SONAME "libonnxruntime.so"
+    IMPORTED_LOCATION ${OCR_RUNTIME})
 target_link_libraries(entry PUBLIC libace_napi.z.so libkernel onnxruntime)

@@ -5,26 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "D:/微云同步助手/845765/Keystore/思源笔记鸿蒙.cer",
-          "keyAlias": "key0",
-          "keyPassword": "0000001A4E7274DC0A82DFB60B5B1C91C052D9B1E9E6E522285AF601A036DEC78FF9141898E9C788D530",
-          "profile": "D:/微云同步助手/845765/Keystore/思源笔记20261110Release.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "D:/微云同步助手/845765/Keystore/siyuan-harmony.p12",
-          "storePassword": "0000001AFAC07CE9E554AA17DA414C386F2E6FC2182C4BF929C2FA8CEF83D588C3C52E232879848531D1"
-        }
-      },
-      {
-        "name": "debug",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "C:\\Users\\DL882\\.ohos\\config\\debug_siyuan-harmony_YFCjDQy-ww7Cjnt0g-ft718npfco6QDHYHyDX6sazh0=.cer",
+          "certpath": "C:\\Users\\aaa\\.ohos\\config\\default_siyuan-harmony_j-iRuoKrOB7CRgK21ItfyklY_ldoMJ3yZjyQniMTLI8=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001A9B642EBEBEA6A020E85CEA986BD432EAE343EF29277224D54860B0567F2127E543716F75AEDF",
-          "profile": "C:\\Users\\DL882\\.ohos\\config\\debug_siyuan-harmony_YFCjDQy-ww7Cjnt0g-ft718npfco6QDHYHyDX6sazh0=.p7b",
+          "keyPassword": "0000001B5CC87908817AC6BDA254E76582B9A4CED27C4FDA818445E68390A7A1E270B4A7714F8F35FAE486",
+          "profile": "C:\\Users\\aaa\\.ohos\\config\\default_siyuan-harmony_j-iRuoKrOB7CRgK21ItfyklY_ldoMJ3yZjyQniMTLI8=.p7b",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\DL882\\.ohos\\config\\debug_siyuan-harmony_YFCjDQy-ww7Cjnt0g-ft718npfco6QDHYHyDX6sazh0=.p12",
-          "storePassword": "0000001A0160FA569C801AE386859DD25B023FFE357D888ABB08CB70804845490B323D8A3710E97B4089"
+          "storeFile": "C:\\Users\\aaa\\.ohos\\config\\default_siyuan-harmony_j-iRuoKrOB7CRgK21ItfyklY_ldoMJ3yZjyQniMTLI8=.p12",
+          "storePassword": "0000001B348AEC55027B37DF98D6841AE2B2A9945707626774D0719CBC72214253F540CABADCFA2FB2D3CD"
         }
       }
     ],
@@ -40,13 +27,12 @@
           }
         },
         "arkTSVersion": "1.0",
-        "targetSdkVersion": "26.0.0",
-        "compatibleSdkVersion": "5.1.0(18)"
+        "compatibleSdkVersion": "6.1.1(24)",
+        "targetSdkVersion": "6.1.1(24)"
       },
       {
         "name": "debug",
         "bundleName": "org.b3log.siyuan.ho.debug",
-        "signingConfig": "debug",
         "label": "$string:app_name_debug",
         "runtimeOS": "HarmonyOS",
         "buildOption": {
@@ -56,13 +42,13 @@
           }
         },
         "arkTSVersion": "1.0",
-        "targetSdkVersion": "26.0.0",
-        "compatibleSdkVersion": "5.1.0(18)"
+        "compatibleSdkVersion": "6.1.1(24)",
+        "targetSdkVersion": "6.1.1(24)"
       }
     ],
     "buildModeSet": [
       {
-        "name": "debug",
+        "name": "debug"
       },
       {
         "name": "release"

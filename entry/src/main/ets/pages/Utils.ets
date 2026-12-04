@@ -348,7 +348,13 @@ export struct Utils {
   }
 
   static async initAppearance(ability: UIAbility) {
-    if (!Utils.needUnzipAssets(ability)) {
+    let needUnzip = true;
+    try {
+      needUnzip = Utils.needUnzipAssets(ability);
+    } catch (e) {
+      hilog.error(0x0000, "siyuan", "check appearance version failed: " + e);
+    }
+    if (!needUnzip) {
       hilog.info(0x0000, "siyuan", "do not need unzip appearance [" + Utils.appVerCode + "]");
       return;
     }
@@ -362,15 +368,19 @@ export struct Utils {
     await Utils.unzipAsset(ability);
     const f = fs.openSync(appDir + "/VERSION", fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
     fs.writeSync(f.fd, Utils.appVerCode);
+    fs.closeSync(f);
   }
 
   static async unzipAsset(ability: UIAbility): Promise<void> {
     hilog.info(0x0000, "siyuan", "unzipping appearance [" + Utils.appVerCode + "]");
-    const appZipData = ability.context.resourceManager.getRawFileContentSync("app.zip").buffer;
+    const raw = ability.context.resourceManager.getRawFileContentSync("app.zip");
+    hilog.info(0x0000, "siyuan", "read app.zip raw size [" + raw.byteLength + "]");
+    const appZipData = raw.buffer;
     const appZip = ability.context.tempDir + "/app.zip";
     const appZipFile = fs.openSync(appZip, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
     fs.writeSync(appZipFile.fd, appZipData);
     fs.closeSync(appZipFile);
+    hilog.info(0x0000, "siyuan", "wrote app.zip to [" + appZip + "]");
     const appDir = ability.context.filesDir + "/app/";
     try {
       fs.mkdirSync(appDir);

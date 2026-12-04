@@ -282,7 +282,7 @@ export struct JSHarmony {
 
   async shareAsset(url: string) {
     try {
-      const path = await napi.getAssetSharePath(url);
+      const path: string | undefined = await napi.getAssetSharePath(url) as string | undefined;
       if (!path) {
         napi.showMsg(napi.language(475), 5000);
         return;
@@ -332,7 +332,7 @@ export struct JSHarmony {
     let destinationUri = "";
     let copySucceeded = false;
     try {
-      const leaseJSON = await napi.acquireExportFile(url);
+      const leaseJSON: string | undefined = await napi.acquireExportFile(url) as string | undefined;
       if (!leaseJSON) {
         napi.showMsg(napi.language(291), 5000);
         this.notifyExportFileResult(requestID, "error");
@@ -479,7 +479,7 @@ export struct JSHarmony {
     }
 
     // Support opening assets through other apps on HarmonyOS NEXT https://github.com/siyuan-note/siyuan/issues/15691
-    const assetAbsPath = napi.getAssetAbsPath(url);
+    const assetAbsPath: string = napi.getAssetAbsPath(url) as string;
     if (!fs.accessSync(assetAbsPath)) {
       url = "http://127.0.0.1:6806/" + url;
       Utils.openByDefaultBrowser(url);

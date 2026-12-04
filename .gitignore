@@ -14,3 +14,17 @@
 entry/src/main/resources/rawfile/app.zip
 entry/libs/
 *.log
+
+# 签名配置（含加密口令与证书路径，禁止入库）
+/.sign
+*.p12
+*.p7b
+*.cer
+*.csr
+
+# 本地截图/临时产物
+*.jpeg
+*.jpg
+
+# 构建备份目录
+**/build_bak_*

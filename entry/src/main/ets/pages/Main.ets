@@ -70,6 +70,7 @@ struct Main {
   @State keyBoards: Map<number, inputDevice.KeyboardType> = new Map();
   @State mediaPlaybackRequiresUserGesture: boolean = false;
   @State kernelPortWaiting: boolean = false;
+  @StorageLink('startupError') startupError: string = '';
   @State editMenuOptions: EditMenuOptions = {
     onCreateMenu: this.onCreateMenu,
     onMenuItemClick: this.onMenuItemClick
@@ -415,6 +416,27 @@ struct Main {
         .height("100%")
         .padding({ left: 32, right: 32, top: 24, bottom: 24 })
         .backgroundColor($r("app.color.bgColor"))
+      }
+      if (this.startupError.length > 0) {
+        Column() {
+          Text("启动异常 / startup error:")
+            .fontSize(12)
+            .fontColor(Color.White)
+            .fontWeight(FontWeight.Bold)
+            .width("100%")
+          Text(this.startupError)
+            .fontSize(11)
+            .fontColor(Color.White)
+            .width("100%")
+            .maxLines(8)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .width("100%")
+        .alignItems(HorizontalAlign.Start)
+        .padding(10)
+        .backgroundColor("#D9000000")
+        .position({ x: 0, y: 0 })
+        .zIndex(99)
       }
     }
     .width("100%")
@@ -829,7 +851,7 @@ struct Main {
       if (!this.canStartKernel()) {
         return false;
       }
-      const ok = napi.isHttpServing();
+      const ok: boolean = napi.isHttpServing() as boolean;
       hilog.debug(0x0000, "siyuan", "http serving [" + ok + "]");
       if (ok) {
         return true;

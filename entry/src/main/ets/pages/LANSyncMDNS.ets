@@ -86,7 +86,7 @@ export class LANSyncMDNS {
   private refresh(): void {
     const generation = this.generation;
     this.refreshNetwork();
-    const rawInfo = napi.lanSyncDiscoveryInfo() ?? '';
+    const rawInfo: string = (napi.lanSyncDiscoveryInfo() as string | undefined) ?? '';
     if (!rawInfo) {
       this.enqueue(async () => this.stopDiscovery(generation, false));
       return;
