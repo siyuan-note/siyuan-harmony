@@ -360,8 +360,12 @@ export struct Utils {
       hilog.error(0x0000, "siyuan", "remove app dir [" + appDir + "] failed: " + e)
     }
     await Utils.unzipAsset(ability);
-    const f = fs.openSync(appDir + "/VERSION", fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
-    fs.writeSync(f.fd, Utils.appVerCode);
+    const versionFile = fs.openSync(appDir + "/VERSION", fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+    try {
+      fs.writeSync(versionFile.fd, Utils.appVerCode);
+    } finally {
+      fs.closeSync(versionFile);
+    }
   }
 
   static async unzipAsset(ability: UIAbility): Promise<void> {
@@ -369,8 +373,11 @@ export struct Utils {
     const appZipData = ability.context.resourceManager.getRawFileContentSync("app.zip").buffer;
     const appZip = ability.context.tempDir + "/app.zip";
     const appZipFile = fs.openSync(appZip, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
-    fs.writeSync(appZipFile.fd, appZipData);
-    fs.closeSync(appZipFile);
+    try {
+      fs.writeSync(appZipFile.fd, appZipData);
+    } finally {
+      fs.closeSync(appZipFile);
+    }
     const appDir = ability.context.filesDir + "/app/";
     try {
       fs.mkdirSync(appDir);
