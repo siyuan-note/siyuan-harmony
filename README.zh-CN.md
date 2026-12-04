@@ -8,7 +8,8 @@
 > 随包 `liblog.so`、原生模块导入方式、启动失败兜底。全部改动在
 > [BUILD.md](BUILD.md) 中逐条列出，并刻意保持最小化，便于合并回 `main`。
 >
-> * 构建步骤、环境矩阵与故障排查：**[BUILD.md](BUILD.md)**
+> * HAP 的组成 —— **两个源的合并**（本壳工程 + 主仓库的内核与前端）、构建步骤与
+>   故障排查：**[BUILD.md](BUILD.md)**
 > * 预编译未签名 HAP：**[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
 > * `entry/libs/*.so` 与 `rawfile/app.zip` **未**纳入 Git（体积原因），从全新克隆构建前
 >   请先看 [BUILD.md 第二节](BUILD.md#二仓库缺失的二进制文件)。

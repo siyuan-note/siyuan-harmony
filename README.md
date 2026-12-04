@@ -9,7 +9,9 @@
 > import fix, and startup error fallbacks. All changes are listed in
 > [BUILD.md](BUILD.md) and kept minimal so the branch can be merged back into `main`.
 >
-> * Build guide, environment matrix, and troubleshooting: **[BUILD.md](BUILD.md)**
+> * What the HAP is made of — **two sources merged** (this shell project + the SiYuan
+>   kernel/frontend from the main repo), build guide, and troubleshooting:
+>   **[BUILD.md](BUILD.md)**
 > * Prebuilt unsigned HAP: **[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
 > * `entry/libs/*.so` and `rawfile/app.zip` are **not** tracked in Git (size); see
 >   [BUILD.md § 2](BUILD.md#二仓库缺失的二进制文件) before building from a fresh clone.
