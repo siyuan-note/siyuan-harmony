@@ -1,5 +1,19 @@
 [中文](README.zh-CN.md)
 
+> [!NOTE]
+> **This is the `harmony-3.8.12` branch of a fork — build- and device-verified.**
+>
+> Built with DevEco Studio 26.0.1.450 / HarmonyOS SDK 26.0.1 (API 26), verified on a
+> HarmonyOS 7.0 device. It carries a small set of fixes that are required for the app to
+> start at all: an `onnxruntime` link-path fix, a bundled `liblog.so`, a native-module
+> import fix, and startup error fallbacks. All changes are listed in
+> [BUILD.md](BUILD.md) and kept minimal so the branch can be merged back into `main`.
+>
+> * Build guide, environment matrix, and troubleshooting: **[BUILD.md](BUILD.md)**
+> * Prebuilt unsigned HAP: **[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
+> * `entry/libs/*.so` and `rawfile/app.zip` are **not** tracked in Git (size); see
+>   [BUILD.md § 2](BUILD.md#二仓库缺失的二进制文件) before building from a fresh clone.
+
 ## Overview
 
 * Please go to [SiYuan issues](https://github.com/siyuan-note/siyuan/issues) to report issues/consult discussions

@@ -1,5 +1,18 @@
 [English](README.md)
 
+> [!NOTE]
+> **本仓库 `harmony-3.8.12` 分支，已完成构建与真机验证。**
+>
+> 使用 DevEco Studio 26.0.1.450 / HarmonyOS SDK 26.0.1 (API 26) 构建，在 HarmonyOS 7.0
+> 真机上验证通过。分支包含一组**应用能否启动**所必需的修复：`onnxruntime` 链接路径、
+> 随包 `liblog.so`、原生模块导入方式、启动失败兜底。全部改动在
+> [BUILD.md](BUILD.md) 中逐条列出，并刻意保持最小化，便于合并回 `main`。
+>
+> * 构建步骤、环境矩阵与故障排查：**[BUILD.md](BUILD.md)**
+> * 预编译未签名 HAP：**[Releases](https://github.com/Donleo-feng/siyuan-harmony/releases/tag/harmony-v3.8.12)**
+> * `entry/libs/*.so` 与 `rawfile/app.zip` **未**纳入 Git（体积原因），从全新克隆构建前
+>   请先看 [BUILD.md 第二节](BUILD.md#二仓库缺失的二进制文件)。
+
 ## 概述
 
 * 报告问题/咨询讨论请到 [SiYuan issues](https://github.com/siyuan-note/siyuan/issues)
