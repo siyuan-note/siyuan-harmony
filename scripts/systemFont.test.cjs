@@ -65,7 +65,10 @@ test("duplicate names, italic styles and unreadable descriptors preserve upright
 
 test("font bridge returns its promise through the synchronous proxy method list", () => {
     const main = readFileSync(resolve(__dirname, "../entry/src/main/ets/pages/Main.ets"), "utf8");
-    assert.match(main, /registerJavaScriptProxy\(this.jsHarmony, "JSHarmony",[\s\S]*?"getSystemFonts"/);
+    assert.match(main, /this\.editorBridge\.register\(\)/);
+    const editorBridge = readFileSync(resolve(__dirname, "../entry/src/main/ets/pages/EditorBridge.ets"), "utf8");
+    assert.match(editorBridge, /"getSystemFonts"/);
+    assert.match(editorBridge, /return this\.trustedBridge\(capability\)\.getSystemFonts\(\)/);
     const bridge = readFileSync(resolve(__dirname, "../entry/src/main/ets/pages/JSHarmony.ets"), "utf8");
     assert.match(bridge, /getSystemFonts\(\): Promise<string>\s*\{\s*return loadSystemFonts\(\);/);
 });

@@ -31,6 +31,9 @@ import inputDevice from '@ohos.multimodalInput.inputDevice';
 import { LANSyncMDNS } from './LANSyncMDNS';
 import { kernelStartup } from "./KernelStartup";
 import { MainWindowControls } from './MainWindowControls';
+import {
+  createEditorBridgeCapability, EDITOR_ORIGIN, EditorBridge, editorBridgeBootstrap, isEditorOrigin, isEditorPage
+} from "./EditorBridge";
 
 interface BootProgressData {
   progress: number;
@@ -64,6 +67,8 @@ struct Main {
   private pendingBootURL: string = "";
   @State private showBootPage: boolean = true;
   jsHarmony: JSHarmony = new JSHarmony();
+  private readonly editorBridgeCapability: string = createEditorBridgeCapability();
+  private editorBridge?: EditorBridge;
   private windowControls?: MainWindowControls;
   private webViewAttached: boolean = false;
   @State isFocusable: boolean = false;
@@ -144,12 +149,15 @@ struct Main {
         .editMenuOptions(this.editMenuOptions)
         .darkMode(WebDarkMode.Auto)
         .javaScriptAccess(true)
+        .javaScriptOnDocumentStart([
+          { script: editorBridgeBootstrap(this.editorBridgeCapability), scriptRules: [EDITOR_ORIGIN] }
+        ])
         .domStorageAccess(true)
         .imageAccess(true)
         .onlineImageAccess(true)
         .cacheMode(CacheMode.Online)
         .mediaPlayGestureAccess(this.mediaPlaybackRequiresUserGesture)
-        .mixedMode(MixedMode.All)
+        .mixedMode(MixedMode.None)
         .zoomAccess(false)
         .textZoomRatio(100)
         .backgroundColor($r('app.color.bgColor'))
@@ -242,36 +250,8 @@ struct Main {
               hilog.warn(0x0000, 'siyuan', 'register native window controls failed: ' + error);
             }
           }
-          this.controller.registerJavaScriptProxy(this.jsHarmony, "JSHarmony",
-            [
-              "exportByDefault",
-              "openMarkdownEditor",
-              "saveExportFile",
-              "saveExportFileV2",
-              "shareAsset",
-              "openExternal",
-              "openAuthURL",
-              "getOIDCCallback",
-              "print",
-              "getScreenWidthPx",
-              "getSystemFonts",
-              "changeStatusBarColor",
-              "readClipboard",
-              "readHTMLClipboard",
-              "readSiYuanHTMLClipboard",
-              "writeClipboard",
-              "writeHTMLClipboard",
-              "writeSiYuanHTMLClipboard",
-              "returnDesktop",
-              "exit",
-              "showKeyboard",
-              "hideKeyboard",
-              "setWebViewFocusable",
-              "setNativeTextSelectionMenuDisabled",
-              "sendNotification",
-              "cancelNotification",
-            ]
-          );
+          this.editorBridge = new EditorBridge(this.jsHarmony, this.controller, this.editorBridgeCapability);
+          this.editorBridge.register();
 
           emitter.on("isFocusableTrue", () => {
             this.isFocusable = true;
@@ -323,18 +303,27 @@ struct Main {
           }
         })
         .onOverrideUrlLoading((webResourceRequest) => {
-          const url = webResourceRequest.getRequestUrl().toLowerCase();
-
-          if (-1 < url.indexOf("127.0.0.1") && 0 > url.indexOf("openExternal")) {
-            this.controller.loadUrl(url);
-            return true;
+          const url = webResourceRequest.getRequestUrl();
+          if (!webResourceRequest.isMainFrame() || isEditorOrigin(url)) {
+            return false;
           }
-
-          if (webResourceRequest.isMainFrame() && url.startsWith("http")) {
+          const lowerURL = url.toLowerCase();
+          if (lowerURL.startsWith("http://") || lowerURL.startsWith("https://")) {
             Utils.openByDefaultBrowser(url);
-            return true;
           }
-          return false;
+          return true;
+        })
+        .onInterceptRequest((event) => {
+          // POST 导航不会触发 onOverrideUrlLoading。
+          if (event.request.isMainFrame() && !isEditorOrigin(event.request.getRequestUrl())) {
+            const response = new WebResourceResponse();
+            response.setResponseCode(403);
+            response.setReasonMessage("Forbidden");
+            response.setResponseData("");
+            return response;
+          }
+          // SDK 用 null 表示继续加载，其返回类型未包含 null。
+          return JSON.parse("null") as WebResourceResponse;
         })
         .onTouch((event: TouchEvent) => {
           if (!this.showBootPage) {
@@ -477,6 +466,12 @@ struct Main {
 
   aboutToDisappear(): void {
     this.pageActive = false;
+    try {
+      this.editorBridge?.dispose();
+    } catch (error) {
+      hilog.warn(0x0000, "siyuan", "dispose editor bridge failed: " + error);
+    }
+    this.editorBridge = undefined;
     try {
       this.windowControls?.dispose();
     } catch (error) {
@@ -714,7 +709,7 @@ struct Main {
     this.mainPageReady = false;
     this.forceDefaultBootAppearance = false;
     try {
-      this.controller.loadUrl("http://127.0.0.1:6806/");
+      this.controller.loadUrl(EDITOR_ORIGIN + "/");
     } catch (e) {
       hilog.error(0x0000, "siyuan", "load main page failed: " + e);
       this.mainPageNavigationStarted = false;
@@ -723,7 +718,7 @@ struct Main {
   }
 
   private isReadyMainPage(url?: string): boolean {
-    return !!url && (-1 < url.indexOf("/stage/build/") || -1 < url.indexOf("/check-auth"));
+    return !!url && isEditorPage(url);
   }
 
   private scheduleMainPageWatchdog(): void {
