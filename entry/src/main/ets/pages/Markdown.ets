@@ -106,8 +106,10 @@ struct Markdown {
     }
     const response = new WebResourceResponse();
     response.setResponseIsReady(false);
-    response.setResponseHeader([{ headerKey: 'Content-Security-Policy', headerValue:
-      "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: http: https:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" },
+    const graphvizWorker = MARKDOWN_ORIGIN + '/stage/build/markdown/graphviz-worker.js';
+    response.setResponseHeader([{ headerKey: 'Content-Security-Policy', headerValue: url === graphvizWorker ?
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'" :
+      "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: http: https:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src " + graphvizWorker },
       { headerKey: 'X-Content-Type-Options', headerValue: 'nosniff' }]);
     const host = this.host;
     if (!host) {
