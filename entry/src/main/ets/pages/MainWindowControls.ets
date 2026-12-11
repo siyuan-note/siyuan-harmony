@@ -31,7 +31,7 @@ export class MainWindowControls {
   private restoreTitleBar: boolean = false;
   private publishedGeometry: string = '';
   private geometry?: ControlsGeometry;
-  private dragArea?: DragArea;
+  private dragAreas: DragArea[] = [];
   private refreshTimer: number = -1;
 
   constructor(wnd: window.Window, web: webview.WebviewController, ui: UIContext) {
@@ -41,7 +41,7 @@ export class MainWindowControls {
   }
 
   register(): void {
-    this.web.registerJavaScriptProxy(this, MAIN_WINDOW_CONTROLS_PROXY, ['connect', 'setDragArea'], [], PERMISSION);
+    this.web.registerJavaScriptProxy(this, MAIN_WINDOW_CONTROLS_PROXY, ['connect', 'setDragArea', 'setDragAreas'], [], PERMISSION);
   }
 
   dispose(): void {
@@ -89,7 +89,7 @@ export class MainWindowControls {
     clearTimeout(this.refreshTimer);
     this.refreshTimer = -1;
     this.geometry = undefined;
-    this.dragArea = undefined;
+    this.dragAreas = [];
     this.publishedGeometry = '';
     this.restoreDecor();
     try {
@@ -150,7 +150,7 @@ export class MainWindowControls {
         if (this.immersive) {
           const next = JSON.stringify(geometry);
           if (next !== this.publishedGeometry) {
-            this.dragArea = undefined;
+            this.dragAreas = [];
           }
           this.geometry = geometry;
           return next;
@@ -160,7 +160,7 @@ export class MainWindowControls {
       this.logFailure('read native window buttons', error as BusinessError);
     }
     this.geometry = undefined;
-    this.dragArea = undefined;
+    this.dragAreas = [];
     this.restoreDecor();
     return 'null';
   }
@@ -181,20 +181,49 @@ export class MainWindowControls {
     if (!this.isDesktopCaller()) {
       return;
     }
+    this.replaceDragAreas([[left, top, right, bottom]]);
+  }
+
+  setDragAreas(bounds: string): void {
+    if (!this.isDesktopCaller()) {
+      return;
+    }
+    try {
+      const parsed = JSON.parse(bounds) as number[][];
+      this.replaceDragAreas(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      this.dragAreas = [];
+    }
+  }
+
+  private replaceDragAreas(bounds: number[][]): void {
     const geometry = this.geometry;
-    this.dragArea = geometry?.movable && [left, top, right, bottom].every(Number.isFinite) &&
-      left >= 0 && top >= 0 && right > left && bottom > top && right <= geometry.windowWidth - geometry.rightInset ?
-      { left, top, right, bottom } : undefined;
+    this.dragAreas = [];
+    if (!geometry?.movable) {
+      return;
+    }
+    for (const rect of bounds) {
+      if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite)) {
+        continue;
+      }
+      const left = rect[0];
+      const top = rect[1];
+      const right = rect[2];
+      const bottom = rect[3];
+      if (left >= 0 && top >= 0 && right > left && bottom > top && right <= geometry.windowWidth - geometry.rightInset) {
+        this.dragAreas.push({ left, top, right, bottom });
+      }
+    }
   }
 
   handleTouch(event: TouchEvent): void {
-    const area = this.dragArea;
-    if (event.type !== TouchType.Down || !area) {
+    if (event.type !== TouchType.Down) {
       return;
     }
     const touch = event.changedTouches[0];
-    if (touch && touch.windowX >= area.left && touch.windowX < area.right &&
-      touch.windowY >= area.top && touch.windowY < area.bottom) {
+    if (touch && this.dragAreas.some((area: DragArea) =>
+      touch.windowX >= area.left && touch.windowX < area.right &&
+      touch.windowY >= area.top && touch.windowY < area.bottom)) {
       // 系统只在原生触摸回调中开始移动窗口。
       this.wnd.startMoving().catch((error: BusinessError) => this.logFailure('start moving the window', error));
     }

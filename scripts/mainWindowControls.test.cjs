@@ -63,7 +63,7 @@ const createControls = () => {
 test("workspace desktop negotiates native title geometry and restores decorations on navigation", () => {
     const { controls, state, events, scripts, actions, drain } = createControls();
     controls.register();
-    assert.deepEqual(actions.shift(), ["SiYuanHarmonyWindowControls", ["connect", "setDragArea"], {
+    assert.deepEqual(actions.shift(), ["SiYuanHarmonyWindowControls", ["connect", "setDragArea", "setDragAreas"], {
         javascriptProxyPermission: { urlPermissionList: [{ scheme: "http", host: "127.0.0.1", port: "6806", path: "" }] },
     }]);
     assert.deepEqual(JSON.parse(controls.connect()), { windowWidth: 800, rightInset: 134, bottom: 37, movable: true });
@@ -125,4 +125,31 @@ test("only a native down event inside the current floating-window drag area star
     drain();
     touch(640, 20);
     assert.deepEqual(actions, [false, "move"]);
+});
+
+test("separate top bar gaps start dragging while buttons and invalid bounds stay outside", () => {
+    const { controls, state, touch, actions, events, drain } = createControls();
+    controls.connect();
+    controls.setDragAreas(JSON.stringify([
+        [40, 0, 110, 37], [360, 0, 500, 37], [630, 0, 655, 37],
+        [660, 0, 685, 37], [20, 0, 20, 30], ["30", 0, 35, 35], null,
+    ]));
+    [20, 31, 110, 250, 500, 600, 670].forEach(x => touch(x, 20));
+    assert.deepEqual(actions, [false]);
+    [60, 400, 640].forEach(x => touch(x, 20));
+    assert.deepEqual(actions, [false, "move", "move", "move"]);
+    state.frame = desktop + "#untrusted";
+    controls.setDragAreas("[]");
+    state.frame = desktop;
+    touch(400, 20);
+    assert.deepEqual(actions, [false, "move", "move", "move", "move"]);
+    controls.setDragAreas("{");
+    touch(400, 20);
+    assert.equal(actions.length, 5);
+    controls.setDragAreas("[[360, 0, 500, 37]]");
+    state.status = status.MAXIMIZE;
+    events.get("windowStatusChange")();
+    drain();
+    touch(400, 20);
+    assert.equal(actions.length, 5);
 });
