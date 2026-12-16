@@ -3,13 +3,13 @@ import { cryptoFramework } from "@kit.CryptoArchitectureKit";
 import { JSHarmony } from "./JSHarmony";
 
 export const EDITOR_ORIGIN: string = "http://127.0.0.1:6806";
-const EDITOR_PATHS: string[] = [
-  "/check-auth",
+const WORKSPACE_PATHS: string[] = [
   "/stage/build/mobile/",
   "/stage/build/mobile/index.html",
   "/stage/build/desktop/",
   "/stage/build/desktop/index.html"
 ];
+const EDITOR_PATHS: string[] = ["/check-auth", ...WORKSPACE_PATHS];
 const BRIDGE_NAME: string = "SiYuanHarmonyEditorNative";
 const BRIDGE_METHODS: string[] = [
   "exportByDefault", "openMarkdownEditor", "saveExportFile", "saveExportFileV2", "shareAsset",
@@ -29,6 +29,31 @@ export function isEditorOrigin(url: string): boolean {
 export function isEditorPage(url: string): boolean {
   const page = url.split("#")[0].split("?")[0];
   return isEditorOrigin(page) && EDITOR_PATHS.includes(page.slice(EDITOR_ORIGIN.length));
+}
+
+// 智慧悬浮窗的原生密度有上限。剩余比例交给视口处理，让菜单和指针事件共用布局坐标。
+export function tabletViewportScript(scale: number): string {
+  return `(() => {
+    if (window !== window.top || location.origin !== ${JSON.stringify(EDITOR_ORIGIN)} ||
+        !${JSON.stringify(WORKSPACE_PATHS)}.includes(location.pathname)) return;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const key = "data-harmony-viewport";
+    const original = meta.getAttribute(key);
+    const scale = ${scale};
+    if (scale <= 1) {
+      if (original !== null) {
+        meta.content = original;
+        meta.removeAttribute(key);
+      }
+      return;
+    }
+    if (original === null) meta.setAttribute(key, meta.content);
+    const options = (original ?? meta.content).split(",").filter(value =>
+      !["width", "height", "initial-scale", "maximum-scale", "minimum-scale"].includes(value.trim().split("=")[0]));
+    options.push("initial-scale=" + scale, "minimum-scale=" + scale, "maximum-scale=" + scale);
+    meta.content = options.join(",");
+  })()`;
 }
 
 export function createEditorBridgeCapability(): string {

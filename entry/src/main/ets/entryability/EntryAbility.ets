@@ -68,6 +68,7 @@ export default class EntryAbility extends UIAbility {
 
     const wnd = windowStage.getMainWindowSync();
     AppStorage.setOrCreate('workspaceMainWindow', wnd);
+    AppStorage.setOrCreate('workspaceWindowStage', windowStage);
     try {
       wnd.setWindowLayoutFullScreen(true);
       wnd.setSpecificSystemBarEnabled('status', false);
@@ -88,6 +89,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    AppStorage.delete('workspaceWindowStage');
     AppStorage.delete('workspaceMainWindow');
     // Main window is destroyed, release UI related resources
     hilog.info(0x0000, "siyuan", 'ability onWindowStageDestroy');

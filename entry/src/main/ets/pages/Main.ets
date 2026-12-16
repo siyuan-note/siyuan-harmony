@@ -33,7 +33,8 @@ import { kernelStartup } from "./KernelStartup";
 import { TabletWindow } from './TabletWindow';
 import { MainWindowControls } from './MainWindowControls';
 import {
-  createEditorBridgeCapability, EDITOR_ORIGIN, EditorBridge, editorBridgeBootstrap, isEditorOrigin, isEditorPage
+  createEditorBridgeCapability, EDITOR_ORIGIN, EditorBridge, editorBridgeBootstrap, isEditorOrigin, isEditorPage,
+  tabletViewportScript
 } from "./EditorBridge";
 
 interface BootProgressData {
@@ -73,6 +74,7 @@ struct Main {
   private windowControls?: MainWindowControls;
   private tabletWindow?: TabletWindow;
   @State private tabletTop: number = 0;
+  @State private useDeviceViewport: boolean = Utils.isTablet() || Utils.isPhone();
   private webViewAttached: boolean = false;
   @State isFocusable: boolean = false;
   @State keyBoards: Map<number, inputDevice.KeyboardType> = new Map();
@@ -162,6 +164,8 @@ struct Main {
         .mediaPlayGestureAccess(this.mediaPlaybackRequiresUserGesture)
         .mixedMode(MixedMode.None)
         .zoomAccess(false)
+        // 平板始终按页面声明的设备宽度排版。切换时关闭视口解析会让 ArkWeb 在恢复全屏后沿用缩小比例。
+        .metaViewport(this.useDeviceViewport)
         .textZoomRatio(100)
         .backgroundColor($r('app.color.bgColor'))
         .focusable(this.isFocusable)
@@ -192,6 +196,10 @@ struct Main {
                   JSON.stringify(layout) + ")";
                 this.controller.runJavaScript(script).catch((error: BusinessError) => {
                   hilog.warn(0x0000, 'siyuan', 'send tablet layout failed: ' + error.message);
+                });
+              }, (scale: number) => {
+                this.controller.runJavaScript(tabletViewportScript(scale)).catch((error: BusinessError) => {
+                  hilog.warn(0x0000, 'siyuan', 'update tablet viewport failed: ' + error.message);
                 });
               });
             }
@@ -253,6 +261,7 @@ struct Main {
           const ua =
             "SiYuan/" + Utils.appVer + " https://b3log.org/siyuan Harmony " + this.controller.getUserAgent();
           this.controller.setCustomUserAgent(ua);
+          this.useDeviceViewport = Utils.isTablet() || ua.includes('Mobile');
           this.webViewAttached = true;
           const mainWindow = AppStorage.get<window.Window>('workspaceMainWindow');
           if (mainWindow) {
@@ -434,7 +443,7 @@ struct Main {
     if (mainWindow && Utils.isTablet()) {
       this.tabletWindow = new TabletWindow(mainWindow, this.getUIContext(), (top: number) => {
         this.tabletTop = top;
-      });
+      }, AppStorage.get<window.WindowStage>('workspaceWindowStage'));
       this.tabletWindow.start();
     }
     try {

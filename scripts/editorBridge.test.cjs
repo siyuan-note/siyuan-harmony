@@ -17,6 +17,39 @@ const { EDITOR_ORIGIN, EditorBridge, editorBridgeBootstrap, isEditorOrigin } = m
 const capability = "editor-session-credential";
 const mobile = EDITOR_ORIGIN + "/stage/build/mobile/";
 
+test("tablet viewport restores the original keyboard and viewport options after repeated resizing", () => {
+    const original = "width=device-width,height=device-height,interactive-widget=resizes-visual," +
+        "initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no";
+    const attributes = new Map();
+    const meta = {
+        content: original,
+        getAttribute: key => attributes.get(key) ?? null,
+        setAttribute: (key, value) => attributes.set(key, value),
+        removeAttribute: key => attributes.delete(key),
+    };
+    const window = {};
+    window.top = window;
+    const document = { querySelector: selector => selector === 'meta[name="viewport"]' ? meta : null };
+    const apply = (scale, path, origin = EDITOR_ORIGIN) =>
+        runInNewContext(moduleExports.tabletViewportScript(scale), { window, document, location: { origin, pathname: path } });
+    for (const path of ["/stage/build/mobile/", "/stage/build/desktop/index.html"]) {
+        apply(1.125, path);
+        apply(1.5, path);
+        assert.equal(meta.content, "interactive-widget=resizes-visual,viewport-fit=cover,user-scalable=no," +
+            "initial-scale=1.5,minimum-scale=1.5,maximum-scale=1.5");
+        apply(1, path);
+        assert.equal(meta.content, original);
+        assert.equal(attributes.size, 0);
+    }
+    apply(1.5, "/check-auth");
+    apply(1.5, "/stage/build/desktop/", "https://example.org");
+    apply(1.5, "/stage/build/markdown/");
+    window.top = {};
+    apply(1.5, "/stage/build/mobile/");
+    assert.equal(meta.content, original);
+    assert.equal(attributes.size, 0);
+});
+
 test("ArkWeb uses an exact kernel origin and unregisters the editor proxy", () => {
     const calls = [];
     const editor = new EditorBridge({}, {

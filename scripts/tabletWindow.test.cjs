@@ -15,11 +15,23 @@ const status = { FULL_SCREEN: 1, MAXIMIZE: 2, MINIMIZE: 3, FLOATING: 4, SPLIT_SC
 function setup(sdkApiVersion = 22) {
     const events = new Map();
     const state = { status: status.FLOATING, free: false, height: 64, top: 0 };
+    state.system = 2;
+    state.density = -1;
+    state.densities = [];
+    const stage = {
+        setCustomDensity(density) {
+            if (state.denied) throw new Error("unsupported");
+            state.densities.push(density);
+            state.density = density;
+        },
+    };
     state.rect = { width: 2000, height: 3200 };
     const timers = new Map();
     let timer = 0;
     const wnd = {
         getWindowProperties: () => ({ windowRect: state.rect }),
+        getGlobalRect: () => state.actual ?? state.rect,
+        getWindowDensityInfo: () => ({ systemDensity: state.system }),
         getWindowStatus: () => state.status,
         isInFreeWindowMode: () => state.free,
         getTitleButtonRect: () => {
@@ -42,7 +54,8 @@ function setup(sdkApiVersion = 22) {
             window: { WindowStatusType: status, AvoidAreaType: { TYPE_SYSTEM: 0 } },
         } : { deviceInfo: { sdkApiVersion }, hilog: { warn() {} } },
     });
-    const tablet = new module.exports.TabletWindow(wnd, { px2vp: n => n / 2 }, top => { state.padding = top; });
+    const ui = { px2vp: n => n / (state.density > 0 ? state.density : 2) };
+    const tablet = new module.exports.TabletWindow(wnd, ui, top => { state.padding = top; }, stage);
     tablet.start();
     const drain = () => {
         for (const [id, callback] of timers) {
@@ -52,6 +65,118 @@ function setup(sdkApiVersion = 22) {
     };
     return { events, state, tablet, wnd, drain };
 }
+
+test("tablet viewport stays enabled across floating, maximized and fullscreen transitions", () => {
+    const main = readFileSync(resolve(__dirname, "../entry/src/main/ets/pages/Main.ets"), "utf8");
+    assert.match(main, /\.metaViewport\(this\.useDeviceViewport\)/);
+    assert.match(main, /this\.useDeviceViewport = Utils\.isTablet\(\) \|\| ua\.includes\('Mobile'\)/);
+    assert.doesNotMatch(main, /DensityProbe|补偿开|补偿关/);
+});
+
+test("smart window changes only the remaining viewport scale after reaching the density limit", () => {
+    const { state, events, tablet, drain } = setup();
+    const scales = [], layouts = [];
+    state.rect = { width: 2880, height: 1920 };
+    state.actual = { width: 1733, height: 1156 };
+    tablet.setPage(layout => layouts.push(layout), scale => scales.push(scale));
+    drain();
+    assert.deepEqual(state.densities, [3.32]);
+    assert.deepEqual(scales, []);
+    state.actual.width = 1400;
+    events.get("windowRectChange")();
+    state.actual.width = 1280;
+    events.get("windowRectChange")();
+    drain();
+    assert.deepEqual(state.densities, [3.32, 4]);
+    assert.deepEqual(scales, [1.125]);
+    events.get("windowSizeChange")();
+    drain();
+    assert.deepEqual(layouts, ["desktop"]);
+    assert.deepEqual(scales, [1.125]);
+    state.actual.width = 960;
+    events.get("windowRectChange")();
+    drain();
+    assert.deepEqual(scales, [1.125, 1.5]);
+    state.actual.width = 1733;
+    events.get("windowRectChange")();
+    drain();
+    assert.equal(state.density, 3.32);
+    assert.equal(scales.at(-1), 1);
+    tablet.dispose();
+    assert.equal(state.density, -1);
+    assert.equal(events.size, 0);
+});
+
+test("restore on exit and cancel stale drag callbacks for freeform, split, maximized and full windows", () => {
+    for (const next of [status.FLOATING, status.SPLIT_SCREEN, status.MAXIMIZE, status.FULL_SCREEN]) {
+        const { state, events, tablet, drain } = setup();
+        const scales = [];
+        state.actual = { width: 800, height: 1280 };
+        tablet.setPage(() => {}, scale => scales.push(scale));
+        drain();
+        assert.equal(state.density, 4);
+        events.get("windowRectChange")();
+        state.status = next;
+        state.free = next === status.FLOATING;
+        events.get(state.free ? "freeWindowModeChange" : "windowStatusChange")();
+        assert.equal(state.density, -1);
+        drain();
+        assert.deepEqual(scales, [1.25, 1]);
+        assert.deepEqual(state.densities, [4, -1]);
+        tablet.dispose();
+    }
+});
+
+test("density never feeds back into the layout breakpoint, including during navigation", () => {
+    const { state, events, tablet, drain } = setup();
+    state.rect = { width: 1600, height: 1000 };
+    state.actual = { width: 640, height: 400 };
+    const layouts = [], scales = [];
+    const load = () => tablet.setPage(l => layouts.push(l), s => scales.push(s));
+    load();
+    drain();
+    events.get("avoidAreaChange")();
+    drain();
+    assert.deepEqual(layouts, ["desktop"]);
+    tablet.setPage(undefined);
+    load();
+    drain();
+    assert.deepEqual(layouts, ["desktop", "desktop"]);
+    assert.deepEqual(scales, [1.25, 1.25]);
+    state.system = 1.5;
+    events.get("systemDensityChange")();
+    drain();
+    assert.equal(state.density, 3.75);
+    assert.equal(scales.at(-1), 1);
+    events.get("windowRectChange")();
+    tablet.dispose();
+    drain();
+    assert.equal(state.density, -1);
+});
+
+test("use the viewport when custom density is unavailable and clear it on invalid measurements", () => {
+    const { state, events, tablet, drain, wnd } = setup(18);
+    const scales = [];
+    state.denied = true;
+    state.actual = { width: 1000, height: 1600 };
+    tablet.setPage(() => {}, s => scales.push(s));
+    drain();
+    assert.deepEqual(scales, [2]);
+    state.actual.width = 0;
+    events.get("windowRectChange")();
+    drain();
+    assert.deepEqual(scales, [2, 1]);
+    state.denied = false;
+    state.actual.width = 1200;
+    events.get("windowSizeChange")();
+    drain();
+    assert.equal(state.density, 3.33);
+    wnd.getGlobalRect = () => { throw new Error("window unavailable"); };
+    events.get("windowRectChange")();
+    drain();
+    assert.equal(state.density, -1);
+    tablet.dispose();
+});
 
 test("smart floating and split windows avoid only the uncovered top area", () => {
     const { events, state, tablet } = setup();
