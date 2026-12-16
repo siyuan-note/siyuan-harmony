@@ -13,7 +13,7 @@ const source = ts.transpileModule(readFileSync(resolve(__dirname, "../entry/src/
 const desktop = "http://127.0.0.1:6806/stage/build/desktop/?r=abc";
 const status = { FLOATING: 4, MAXIMIZE: 2, FULL_SCREEN: 1 };
 
-const createControls = () => {
+const createControls = (deviceInfo = {}) => {
     const events = new Map();
     const actions = [];
     const scripts = [];
@@ -22,7 +22,7 @@ const createControls = () => {
     let timer = 0;
     runInNewContext(source, {
         module, exports: module.exports,
-        require: name => name === "@kit.ArkUI" ? { window: { WindowStatusType: status } } : { hilog: { warn() {} } },
+        require: name => name === "@kit.ArkUI" ? { window: { WindowStatusType: status } } : { deviceInfo, hilog: { warn() {} } },
         TouchType: { Down: 0, Up: 1 },
         setTimeout: callback => { timers.set(++timer, callback); return timer; },
         clearTimeout: id => timers.delete(id),
@@ -152,4 +152,17 @@ test("separate top bar gaps start dragging while buttons and invalid bounds stay
     drain();
     touch(400, 20);
     assert.equal(actions.length, 5);
+});
+
+test("tablet smart multi-window leaves the title bar to the system", () => {
+    const { controls, wnd, actions, events, drain, scripts } = createControls({ deviceType: "tablet", sdkApiVersion: 22 });
+    wnd.isInFreeWindowMode = () => false;
+    assert.equal(controls.connect(), "null");
+    assert.deepEqual(actions, []);
+    wnd.isInFreeWindowMode = () => true;
+    events.get("freeWindowModeChange")();
+    drain();
+    assert.match(scripts.at(-1), /"movable":true/);
+    controls.dispose();
+    assert.equal(events.size, 0);
 });

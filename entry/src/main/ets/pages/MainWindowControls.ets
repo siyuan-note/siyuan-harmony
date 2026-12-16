@@ -1,6 +1,6 @@
 import { window } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
-import { BusinessError } from '@kit.BasicServicesKit';
+import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const MAIN_WINDOW_CONTROLS_PROXY = 'SiYuanHarmonyWindowControls';
@@ -71,6 +71,9 @@ export class MainWindowControls {
       try {
         this.wnd.on('windowSizeChange', this.scheduleRefresh);
         this.wnd.on('windowStatusChange', this.scheduleRefresh);
+        if (deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 22) {
+          this.wnd.on('freeWindowModeChange', this.scheduleRefresh);
+        }
         this.wnd.on('windowTitleButtonRectChange', this.scheduleRefresh);
       } catch (error) {
         // 不支持三键事件的设备仍可通过窗口状态和大小变化检查能力。
@@ -95,6 +98,9 @@ export class MainWindowControls {
     try {
       this.wnd.off('windowSizeChange', this.scheduleRefresh);
       this.wnd.off('windowStatusChange', this.scheduleRefresh);
+      if (deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 22) {
+        this.wnd.off('freeWindowModeChange', this.scheduleRefresh);
+      }
       this.wnd.off('windowTitleButtonRectChange', this.scheduleRefresh);
     } catch (error) {
       this.logFailure('remove window geometry listeners', error as BusinessError);
@@ -123,6 +129,11 @@ export class MainWindowControls {
     const status = this.wnd.getWindowStatus();
     const movable = status === window.WindowStatusType.FLOATING;
     if (!movable && status !== window.WindowStatusType.MAXIMIZE) {
+      return undefined;
+    }
+    // 平板智慧悬浮窗使用顶部控制条，不能套用自由窗口的右上角三键布局。
+    if (movable && deviceInfo.deviceType === 'tablet' && deviceInfo.sdkApiVersion >= 22 &&
+      !this.wnd.isInFreeWindowMode()) {
       return undefined;
     }
     const rect = this.wnd.getTitleButtonRect();

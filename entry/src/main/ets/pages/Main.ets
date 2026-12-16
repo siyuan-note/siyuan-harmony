@@ -30,6 +30,7 @@ import { inputMethod } from '@kit.IMEKit';
 import inputDevice from '@ohos.multimodalInput.inputDevice';
 import { LANSyncMDNS } from './LANSyncMDNS';
 import { kernelStartup } from "./KernelStartup";
+import { TabletWindow } from './TabletWindow';
 import { MainWindowControls } from './MainWindowControls';
 import {
   createEditorBridgeCapability, EDITOR_ORIGIN, EditorBridge, editorBridgeBootstrap, isEditorOrigin, isEditorPage
@@ -70,6 +71,8 @@ struct Main {
   private readonly editorBridgeCapability: string = createEditorBridgeCapability();
   private editorBridge?: EditorBridge;
   private windowControls?: MainWindowControls;
+  private tabletWindow?: TabletWindow;
+  @State private tabletTop: number = 0;
   private webViewAttached: boolean = false;
   @State isFocusable: boolean = false;
   @State keyBoards: Map<number, inputDevice.KeyboardType> = new Map();
@@ -407,11 +410,22 @@ struct Main {
       }
     }
     .width("100%")
+    .padding({ top: this.tabletTop })
+    .onAreaChange((_oldArea: Area, area: Area) => {
+      this.tabletWindow?.setContentTop(Number(area.globalPosition.y));
+    })
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM]);
   }
 
   async aboutToAppear() {
     this.pageActive = true;
+    const mainWindow = AppStorage.get<window.Window>('workspaceMainWindow');
+    if (mainWindow && Utils.isTablet()) {
+      this.tabletWindow = new TabletWindow(mainWindow, this.getUIContext(), (top: number) => {
+        this.tabletTop = top;
+      });
+      this.tabletWindow.start();
+    }
     try {
       Utils.setUIContext(this.getUIContext());
     } catch (e) {
@@ -466,6 +480,8 @@ struct Main {
 
   aboutToDisappear(): void {
     this.pageActive = false;
+    this.tabletWindow?.dispose();
+    this.tabletWindow = undefined;
     try {
       this.editorBridge?.dispose();
     } catch (error) {
