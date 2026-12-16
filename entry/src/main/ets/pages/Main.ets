@@ -171,6 +171,7 @@ struct Main {
           }
         })
         .onPageBegin((event) => {
+          this.tabletWindow?.setPage(undefined);
           this.windowControls?.disconnect();
           const url = event?.url;
           if (url && url.startsWith("http://127.0.0.1:6806/") &&
@@ -185,6 +186,15 @@ struct Main {
         .onPageEnd((event) => {
           const url = event?.url;
           if (this.isReadyMainPage(url)) {
+            if (url?.startsWith(EDITOR_ORIGIN + "/stage/build/")) {
+              this.tabletWindow?.setPage((layout: string) => {
+                const script = "document.documentElement.setAttribute('data-harmony-window-layout'," +
+                  JSON.stringify(layout) + ")";
+                this.controller.runJavaScript(script).catch((error: BusinessError) => {
+                  hilog.warn(0x0000, 'siyuan', 'send tablet layout failed: ' + error.message);
+                });
+              });
+            }
             this.stopBootProgressMonitor();
             this.kernelBootCompleted = true;
             this.mainPageNavigationStarted = true;
@@ -210,6 +220,7 @@ struct Main {
           }
         })
         .onRenderExited(() => {
+          this.tabletWindow?.setPage(undefined);
           this.windowControls?.disconnect();
           hilog.error(0x0000, "siyuan", "web render process exited");
           this.forceDefaultBootAppearance = true;
