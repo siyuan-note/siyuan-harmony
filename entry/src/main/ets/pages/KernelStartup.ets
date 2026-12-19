@@ -10,6 +10,8 @@ import napi from "libentry.so";
 export class KernelStartup {
   private pending?: Promise<boolean>;
   private started: boolean = false;
+  // 一旦显示选择器，即使页面重建或列表变空，也要等用户明确选择后才能启动。
+  workspaceChoiceRequired: boolean = false;
 
   hasStarted(): boolean {
     return this.started || !!napi.isHttpServing();
@@ -46,6 +48,9 @@ export class KernelStartup {
             return false;
           }
           this.started = start();
+          if (this.started) {
+            this.workspaceChoiceRequired = false;
+          }
           return this.started;
         }
         onWaiting(true);

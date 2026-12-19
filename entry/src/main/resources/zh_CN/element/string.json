@@ -99,6 +99,10 @@
     {
       "name": "workspace_reload",
       "value": "重新加载"
+    },
+    {
+      "name": "workspace_default",
+      "value": "使用默认工作空间"
     }
   ]
 }

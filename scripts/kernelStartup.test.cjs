@@ -29,6 +29,10 @@ const createHarness = () => {
             events.push(["choose", base, name]);
             return (state.choices || []).some(choice => choice.name === name);
         },
+        chooseDefaultWorkspace: base => {
+            events.push(["default", base]);
+            return !state.defaultFailed;
+        },
         isHttpServing: () => state.serving,
         isKernelPortAvailable: () => {
             if (state.probeError) { throw state.probeError; }
@@ -381,4 +385,77 @@ test("losing the only workspace while waiting requires a new choice even on resu
     await h.tick(10);
     await retry;
     assert.equal(kernelEvents(h).length, 1);
+});
+
+test("a failed choice stays mandatory when the remaining workspace disappears across pages", async () => {
+    const h = createHarness();
+    h.state.choices = [{ name: "A", recent: false }, { name: "B", recent: true }];
+    const main = new h.Main();
+    await main.startKernel("app", "base");
+    h.state.choices.pop();
+    await main.startKernel("app", "base", "B");
+    assert.equal(main.workspaceChoices[0].name, "A");
+    assert.equal(main.workspaceRetry, false);
+    h.state.choices.pop();
+    const resumed = new h.Main();
+    await resumed.startKernel("app", "base");
+    assert.equal(resumed.workspaceRetry, true);
+    assert.equal(kernelEvents(h).length, 0);
+    h.state.choices.push({ name: "A", recent: false });
+    await resumed.startKernel("app", "base");
+    assert.equal(resumed.workspaceRetry, false);
+    assert.equal(kernelEvents(h).length, 0);
+    const retry = resumed.startKernel("app", "base", "A");
+    await flush();
+    await h.tick(10);
+    await retry;
+    assert.equal(h.kernelStartup.workspaceChoiceRequired, false);
+    assert.equal(kernelEvents(h).length, 1);
+});
+
+test("only an explicit default choice after port release can recover an empty picker", async () => {
+    const h = createHarness();
+    h.state.choices = [{ name: "B", recent: true }];
+    const main = new h.Main();
+    await main.startKernel("app", "base");
+    h.state.choices.pop();
+    await main.startKernel("app", "base", "B");
+    await main.startKernel("app", "base");
+    assert.equal(h.events.some(event => event[0] === "default"), false);
+    h.state.defaultFailed = true;
+    await main.startKernel("app", "base", "", true);
+    assert.equal(main.workspaceRetry, true);
+    assert.equal(h.kernelStartup.hasStarted(), false);
+    assert.equal(h.events.filter(event => event[0] === "stop-background").length, 2);
+    h.state.defaultFailed = false;
+    h.state.busy = true;
+    const recovery = main.startKernel("app", "base", "", true);
+    await flush();
+    assert.equal(h.events.filter(event => event[0] === "default").length, 1);
+    h.state.busy = false;
+    await h.tick(200);
+    await h.tick(10);
+    await recovery;
+    assert.equal(kernelEvents(h).length, 1);
+    assert.deepEqual(h.events[h.events.findIndex(event => event[0] === "kernel") - 1], ["default", "base"]);
+    assert.equal(h.kernelStartup.workspaceChoiceRequired, false);
+    assert.equal(main.workspaceRetry, false);
+});
+
+test("a pending automatic start cannot bypass another page's workspace picker", async () => {
+    const h = createHarness();
+    h.state.busy = true;
+    const first = new h.Main();
+    const pending = first.startKernel("app", "base");
+    await flush();
+    h.state.choices = [{ name: "B", recent: true }];
+    const second = new h.Main();
+    await second.startKernel("app", "base");
+    assert.equal(second.workspaceChoices[0].name, "B");
+    h.state.busy = false;
+    await h.tick(200);
+    await pending;
+    assert.equal(kernelEvents(h).length, 0);
+    assert.equal(h.kernelStartup.workspaceChoiceRequired, true);
+    assert.equal(first.workspaceChoices[0].name, "B");
 });

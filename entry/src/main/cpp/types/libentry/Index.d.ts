@@ -17,6 +17,7 @@
  */
 
 export const workspaceChoices: (base: string) => string;
+export const chooseDefaultWorkspace: (base: string) => boolean;
 export const chooseWorkspace: (base: string, name: string) => boolean;
 export const startKernel: (appDir: string, workspaceBaseDir: string, localIPs: string, osVer: string) => void;
 

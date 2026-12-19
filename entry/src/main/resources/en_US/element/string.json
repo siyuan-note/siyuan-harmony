@@ -99,6 +99,10 @@
     {
       "name": "workspace_reload",
       "value": "Reload"
+    },
+    {
+      "name": "workspace_default",
+      "value": "Use default workspace"
     }
   ]
 }

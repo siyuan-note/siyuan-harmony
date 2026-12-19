@@ -100,6 +100,7 @@ extern void ReleaseExportFile(char* leaseID);
 extern char* GetExportFileName(char* exportPath);
 extern char* WorkspaceChoices(char* base);
 extern GoUint8 ChooseWorkspace(char* base, char* name);
+extern GoUint8 ChooseDefaultWorkspace(char* base);
 extern void StartKernelFast(char* container, char* appDir, char* workspaceBaseDir, char* localIPs);
 extern void StartKernel(char* container, char* appDir, char* workspaceBaseDir, char* timezoneID, char* localIPs, char* lang, char* osVer);
 extern char* Language(GoInt num);

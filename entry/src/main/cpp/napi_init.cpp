@@ -65,6 +65,16 @@ static napi_value ChooseWorkspace0(napi_env env, napi_callback_info info) {
     return result;
 }
 
+static napi_value ChooseDefaultWorkspace0(napi_env env, napi_callback_info info) {
+    size_t argc = 1;
+    napi_value base = nullptr;
+    napi_get_cb_info(env, info, &argc, &base, nullptr, nullptr);
+    std::unique_ptr<char[]> directory(value2String(env, base));
+    napi_value result = nullptr;
+    napi_get_boolean(env, ChooseDefaultWorkspace(directory.get()), &result);
+    return result;
+}
+
 static napi_value IsKernelPortAvailable0(napi_env env, napi_callback_info info) {
     const int error = GetKernelPortError(6806);
     if (error != 0 && error != EADDRINUSE) {
@@ -631,6 +641,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         {"isKernelPortAvailable", nullptr, IsKernelPortAvailable0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"workspaceChoices", nullptr, WorkspaceChoices0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"chooseWorkspace", nullptr, ChooseWorkspace0, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"chooseDefaultWorkspace", nullptr, ChooseDefaultWorkspace0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"startKernel", nullptr, StartKernel0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"isHttpServing", nullptr, IsHttpServing0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"disableFeature", nullptr, DisableFeature0, nullptr, nullptr, nullptr, napi_default, nullptr},

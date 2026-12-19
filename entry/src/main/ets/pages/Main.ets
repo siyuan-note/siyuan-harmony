@@ -418,6 +418,12 @@ struct Main {
                   .fontSize(17)
                   .fontColor($r("sys.color.ohos_id_color_text_primary"))
                   .padding(16)
+                Button($r("app.string.workspace_default"))
+                  .margin({ bottom: 12 })
+                  .onClick(() => {
+                    const filesDir = Utils.getContext().filesDir;
+                    void this.startKernel(filesDir, filesDir + "/workspaces", "", true);
+                  })
                 Button($r("app.string.workspace_reload"))
                   .margin({ bottom: 16 })
                   .onClick(() => {
@@ -656,7 +662,8 @@ struct Main {
     });
   }
 
-  private async startKernel(appDir: string, workspaceBaseDir: string, selected: string = ""): Promise<void> {
+  private async startKernel(appDir: string, workspaceBaseDir: string, selected: string = "",
+    useDefault: boolean = false): Promise<void> {
     if (this.kernelStartInProgress || !this.canStartKernel()) {
       return;
     }
@@ -664,10 +671,11 @@ struct Main {
     try {
       if (!kernelStartup.hasStarted()) {
         // 在申请后台运行和开始启动计时前选择工作空间，恢复页面时不重复启动。
-        if (!selected && this.loadWorkspaceChoices(workspaceBaseDir)) {
+        if (!selected && !useDefault && this.loadWorkspaceChoices(workspaceBaseDir)) {
           return;
         }
         this.workspaceChoices = [];
+        this.workspaceRetry = false;
         const context = getContext(this) as common.UIAbilityContext;
         const wantAgentInfo: wantAgent.WantAgentInfo = {
           wants: [{ bundleName: Utils.bundleName, abilityName: "EntryAbility" }],
@@ -690,9 +698,16 @@ struct Main {
         const osVer: string = deviceInfo.osFullName.replace("OpenHarmony-", "");
         const started = await kernelStartup.start((): boolean => {
           // 旧进程退出时会重新写入当前工作空间，必须等端口释放后再确认选择并立即启动。
-          if (selected && !napi.chooseWorkspace(workspaceBaseDir, selected)) {
+          // 等待端口期间其他页面可能已进入选择流程，旧的自动启动请求不能跳过选择。
+          if (!selected && !useDefault && kernelStartup.workspaceChoiceRequired) {
+            this.loadWorkspaceChoices(workspaceBaseDir);
+            return false;
+          }
+          const chosen = useDefault ? napi.chooseDefaultWorkspace(workspaceBaseDir) :
+            !selected || napi.chooseWorkspace(workspaceBaseDir, selected);
+          if (!chosen) {
             this.getUIContext().getPromptAction().showToast({ message: $r("app.string.workspace_choice_error") });
-            this.workspaceRetry = true;
+            kernelStartup.workspaceChoiceRequired = true;
             this.loadWorkspaceChoices(workspaceBaseDir);
             return false;
           }
@@ -734,16 +749,15 @@ struct Main {
     try {
       this.workspaceChoices = JSON.parse(napi.workspaceChoices(base)) as WorkspaceChoice[];
       if (this.workspaceChoices.length > 0) {
-        this.workspaceRetry = false;
-        return true;
+        kernelStartup.workspaceChoiceRequired = true;
       }
     } catch (err) {
       hilog.error(0x0000, "siyuan", "load workspace choices failed: " + err);
       this.workspaceChoices = [];
-      this.workspaceRetry = true;
+      kernelStartup.workspaceChoiceRequired = true;
     }
-    // 选择失败后，即使恢复页面或重新加载仍然没有选项，也不能绕过选择直接启动。
-    return this.workspaceRetry;
+    this.workspaceRetry = kernelStartup.workspaceChoiceRequired && this.workspaceChoices.length === 0;
+    return kernelStartup.workspaceChoiceRequired;
   }
 
   private canStartKernel(): boolean {
