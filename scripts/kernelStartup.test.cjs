@@ -24,6 +24,11 @@ const createHarness = () => {
     const timers = [];
     const state = { busy: false, serving: false, terminating: false, probeError: undefined };
     const napi = {
+        workspaceChoices: () => JSON.stringify(state.choices || []),
+        chooseWorkspace: (base, name) => {
+            events.push(["choose", base, name]);
+            return (state.choices || []).includes(name);
+        },
         isHttpServing: () => state.serving,
         isKernelPortAvailable: () => {
             if (state.probeError) { throw state.probeError; }
@@ -264,4 +269,26 @@ test("renderer recovery still reloads the boot page when this process is serving
     await h.tick(300);
     assert.equal(h.events.some(event => event[0] === "boot-page"), true);
     assert.equal(h.events.some(event => event[0] === "progress"), true);
+});
+
+test("workspace selection precedes background work and only the selected workspace starts", async () => {
+    const h = createHarness();
+    h.state.choices = ["最近", "other"];
+    const main = new h.Main();
+    await main.startKernel("app", "base");
+    assert.deepEqual(Array.from(main.workspaceNames), h.state.choices);
+    assert.deepEqual(h.events, []);
+    const selected = main.startKernel("app", "base", "other");
+    await flush();
+    await h.tick(10);
+    await selected;
+    assert.deepEqual(h.events[0], ["choose", "base", "other"]);
+    assert.equal(main.workspaceNames.length, 0);
+    assert.equal(kernelEvents(h).length, 1);
+    const resumed = main.startKernel("app", "base");
+    await flush();
+    await h.tick(10);
+    await resumed;
+    assert.equal(kernelEvents(h).length, 1);
+    assert.equal(main.workspaceNames.length, 0);
 });

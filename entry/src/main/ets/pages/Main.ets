@@ -80,6 +80,7 @@ struct Main {
   @State keyBoards: Map<number, inputDevice.KeyboardType> = new Map();
   @State mediaPlaybackRequiresUserGesture: boolean = false;
   @State kernelPortWaiting: boolean = false;
+  @State private workspaceNames: string[] = [];
   @State editMenuOptions: EditMenuOptions = {
     onCreateMenu: this.onCreateMenu,
     onMenuItemClick: this.onMenuItemClick
@@ -397,6 +398,67 @@ struct Main {
             this.removeBootPage();
           })
       }
+      if (this.workspaceNames.length > 0) {
+        Scroll() {
+          Column({ space: 32 }) {
+            Image($r("app.media.startIcon"))
+              .width(72)
+              .height(72)
+              .objectFit(ImageFit.Contain)
+              .accessibilityText($r("app.string.workspace_choice"))
+            Column() {
+              ForEach(this.workspaceNames, (name: string, index: number) => {
+                if (index > 0) {
+                  Divider().color($r("sys.color.ohos_id_color_list_separator")).padding({ left: 56 })
+                }
+                Button({ type: ButtonType.Normal }) {
+                  Row({ space: 12 }) {
+                    SymbolGlyph($r("sys.symbol.folder"))
+                      .fontSize(22)
+                      .fontColor([$r("sys.color.ohos_id_color_text_primary_activated")])
+                    Text(name)
+                      .fontSize(17)
+                      .fontColor($r("sys.color.ohos_id_color_text_primary"))
+                      .layoutWeight(1)
+                    if (index === 0) {
+                      Text($r("app.string.workspace_recent"))
+                        .fontSize(12)
+                        .fontColor($r("sys.color.ohos_id_color_text_primary_activated"))
+                        .backgroundColor("#203B82F6")
+                        .borderRadius(10)
+                        .constraintSize({ maxWidth: "38%" })
+                        .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                    }
+                    SymbolGlyph($r("sys.symbol.chevron_right"))
+                      .fontSize(16)
+                      .fontColor([$r("sys.color.ohos_id_color_text_secondary")])
+                  }
+                  .width("100%")
+                  .constraintSize({ minHeight: 68 })
+                  .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+                }
+                .width("100%")
+                .backgroundColor(Color.Transparent)
+                .onClick(() => {
+                  const filesDir = Utils.getContext().filesDir;
+                  void this.startKernel(filesDir, filesDir + "/workspaces", name);
+                })
+              }, (name: string) => name)
+            }
+            .width("100%")
+            .borderRadius(16)
+            .clip(true)
+            .backgroundColor($r("app.color.workspace_list"))
+          }
+          .width("100%")
+          .constraintSize({ maxWidth: 556 })
+          .padding({ top: 80, left: 18, right: 18, bottom: 48 })
+        }
+        .width("100%")
+        .height("100%")
+        .align(Alignment.Top)
+        .backgroundColor($r("app.color.workspace_background"))
+      }
       if (this.kernelPortWaiting) {
         Column() {
           Column({ space: 12 }) {
@@ -576,13 +638,24 @@ struct Main {
     });
   }
 
-  private async startKernel(appDir: string, workspaceBaseDir: string): Promise<void> {
+  private async startKernel(appDir: string, workspaceBaseDir: string, selected: string = ""): Promise<void> {
     if (this.kernelStartInProgress || !this.canStartKernel()) {
       return;
     }
     this.kernelStartInProgress = true;
     try {
       if (!kernelStartup.hasStarted()) {
+        // 在申请后台运行和开始启动计时前选择工作空间，恢复页面时不重复启动。
+        if (!selected || !napi.chooseWorkspace(workspaceBaseDir, selected)) {
+          if (selected) {
+            this.getUIContext().getPromptAction().showToast({ message: $r("app.string.workspace_choice_error") });
+          }
+          this.workspaceNames = JSON.parse(napi.workspaceChoices(workspaceBaseDir)) as string[];
+          if (this.workspaceNames.length > 0) {
+            return;
+          }
+        }
+        this.workspaceNames = [];
         const context = getContext(this) as common.UIAbilityContext;
         const wantAgentInfo: wantAgent.WantAgentInfo = {
           wants: [{ bundleName: Utils.bundleName, abilityName: "EntryAbility" }],

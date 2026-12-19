@@ -27,6 +27,7 @@ extern "C" void SetAIModelPolicy(char *policy);
 #include "string.h"
 #include "thread"
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 struct OrtApiBase;
@@ -39,6 +40,29 @@ static char *value2String(napi_env env, napi_value value) {
     napi_get_value_string_utf8(env, value, buf, len + 1, &len);
 
     return buf;
+}
+
+static napi_value WorkspaceChoices0(napi_env env, napi_callback_info info) {
+    size_t argc = 1;
+    napi_value base = nullptr;
+    napi_get_cb_info(env, info, &argc, &base, nullptr, nullptr);
+    std::unique_ptr<char[]> directory(value2String(env, base));
+    char *names = WorkspaceChoices(directory.get());
+    napi_value result = nullptr;
+    napi_create_string_utf8(env, names, NAPI_AUTO_LENGTH, &result);
+    std::free(names);
+    return result;
+}
+
+static napi_value ChooseWorkspace0(napi_env env, napi_callback_info info) {
+    size_t argc = 2;
+    napi_value args[2] = {nullptr, nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    std::unique_ptr<char[]> directory(value2String(env, args[0]));
+    std::unique_ptr<char[]> name(value2String(env, args[1]));
+    napi_value result = nullptr;
+    napi_get_boolean(env, ChooseWorkspace(directory.get(), name.get()), &result);
+    return result;
 }
 
 static napi_value IsKernelPortAvailable0(napi_env env, napi_callback_info info) {
@@ -605,6 +629,8 @@ static napi_value Init(napi_env env, napi_value exports) {
         {"closeMarkdownAppearance", nullptr, CloseMarkdownAppearance0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"normalizeSysFonts", nullptr, NormalizeSysFonts0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"isKernelPortAvailable", nullptr, IsKernelPortAvailable0, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"workspaceChoices", nullptr, WorkspaceChoices0, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"chooseWorkspace", nullptr, ChooseWorkspace0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"startKernel", nullptr, StartKernel0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"isHttpServing", nullptr, IsHttpServing0, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"disableFeature", nullptr, DisableFeature0, nullptr, nullptr, nullptr, napi_default, nullptr},

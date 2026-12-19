@@ -27,6 +27,14 @@
     {
       "name": "bgColor",
       "value": "#1e1e1e"
+    },
+    {
+      "name": "workspace_background",
+      "value": "#191a1d"
+    },
+    {
+      "name": "workspace_list",
+      "value": "#292b30"
     }
   ]
 }

@@ -16,6 +16,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+export const workspaceChoices: (base: string) => string;
+export const chooseWorkspace: (base: string, name: string) => boolean;
 export const startKernel: (appDir: string, workspaceBaseDir: string, localIPs: string, osVer: string) => void;
 
 export const isKernelPortAvailable: () => boolean;

@@ -83,6 +83,18 @@
     {
       "name": "microphone_permission_reason",
       "value": "Used to record audio and insert it into the current document"
+    },
+    {
+      "name": "workspace_choice",
+      "value": "Choose a workspace"
+    },
+    {
+      "name": "workspace_recent",
+      "value": "Last used"
+    },
+    {
+      "name": "workspace_choice_error",
+      "value": "Unable to open this workspace"
     }
   ]
 }
