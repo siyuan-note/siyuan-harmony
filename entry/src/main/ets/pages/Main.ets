@@ -86,6 +86,7 @@ struct Main {
   @State mediaPlaybackRequiresUserGesture: boolean = false;
   @State kernelPortWaiting: boolean = false;
   @State private workspaceChoices: WorkspaceChoice[] = [];
+  @State private workspaceRetry: boolean = false;
   @State editMenuOptions: EditMenuOptions = {
     onCreateMenu: this.onCreateMenu,
     onMenuItemClick: this.onMenuItemClick
@@ -403,7 +404,7 @@ struct Main {
             this.removeBootPage();
           })
       }
-      if (this.workspaceChoices.length > 0) {
+      if (this.workspaceChoices.length > 0 || this.workspaceRetry) {
         Scroll() {
           Column({ space: 32 }) {
             Image($r("app.media.startIcon"))
@@ -412,6 +413,18 @@ struct Main {
               .objectFit(ImageFit.Contain)
               .accessibilityText($r("app.string.workspace_choice"))
             Column() {
+              if (this.workspaceRetry) {
+                Text($r("app.string.workspace_choice_error"))
+                  .fontSize(17)
+                  .fontColor($r("sys.color.ohos_id_color_text_primary"))
+                  .padding(16)
+                Button($r("app.string.workspace_reload"))
+                  .margin({ bottom: 16 })
+                  .onClick(() => {
+                    const filesDir = Utils.getContext().filesDir;
+                    void this.startKernel(filesDir, filesDir + "/workspaces");
+                  })
+              }
               ForEach(this.workspaceChoices, (choice: WorkspaceChoice, index: number) => {
                 if (index > 0) {
                   Divider().color($r("sys.color.ohos_id_color_list_separator")).padding({ left: 56 })
@@ -679,9 +692,9 @@ struct Main {
           // 旧进程退出时会重新写入当前工作空间，必须等端口释放后再确认选择并立即启动。
           if (selected && !napi.chooseWorkspace(workspaceBaseDir, selected)) {
             this.getUIContext().getPromptAction().showToast({ message: $r("app.string.workspace_choice_error") });
-            if (this.loadWorkspaceChoices(workspaceBaseDir)) {
-              return false;
-            }
+            this.workspaceRetry = true;
+            this.loadWorkspaceChoices(workspaceBaseDir);
+            return false;
           }
           napi.startKernel(appDir, workspaceBaseDir, localIPs, osVer);
           return true;
@@ -689,7 +702,7 @@ struct Main {
           this.kernelPortWaiting = waiting;
         });
         if (!started || !this.canStartKernel()) {
-          if (this.workspaceChoices.length > 0 && this.canStartKernel()) {
+          if ((this.workspaceChoices.length > 0 || this.workspaceRetry) && this.canStartKernel()) {
             await backgroundTaskManager.stopBackgroundRunning(context);
           }
           return;
@@ -718,8 +731,19 @@ struct Main {
   }
 
   private loadWorkspaceChoices(base: string): boolean {
-    this.workspaceChoices = JSON.parse(napi.workspaceChoices(base)) as WorkspaceChoice[];
-    return this.workspaceChoices.length > 0;
+    try {
+      this.workspaceChoices = JSON.parse(napi.workspaceChoices(base)) as WorkspaceChoice[];
+      if (this.workspaceChoices.length > 0) {
+        this.workspaceRetry = false;
+        return true;
+      }
+    } catch (err) {
+      hilog.error(0x0000, "siyuan", "load workspace choices failed: " + err);
+      this.workspaceChoices = [];
+      this.workspaceRetry = true;
+    }
+    // 选择失败后，即使恢复页面或重新加载仍然没有选项，也不能绕过选择直接启动。
+    return this.workspaceRetry;
   }
 
   private canStartKernel(): boolean {

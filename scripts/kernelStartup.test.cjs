@@ -84,6 +84,7 @@ const createHarness = () => {
     const { Main } = evaluate(`export class Main {
         pageActive = true;
         workspaceChoices = [];
+        workspaceRetry = false;
         getUIContext() {
             return { getPromptAction: () => ({ showToast: options => events.push(["toast", options.message]) }) };
         }
@@ -346,6 +347,35 @@ test("a workspace removed during the port wait allows another choice without sta
     assert.equal(main.workspaceChoices[0].name, "A");
     assert.equal(main.workspaceChoices[0].recent, false);
     assert.equal(h.events.some(event => event[0] === "stop-background"), true);
+    const retry = main.startKernel("app", "base", "A");
+    await flush();
+    await h.tick(10);
+    await retry;
+    assert.equal(kernelEvents(h).length, 1);
+});
+
+test("losing the only workspace while waiting requires a new choice even on resume", async () => {
+    const h = createHarness();
+    h.state.busy = true;
+    h.state.choices = [{ name: "B", recent: true }];
+    const main = new h.Main();
+    await main.startKernel("app", "base");
+    const pending = main.startKernel("app", "base", "B");
+    await flush();
+    h.state.choices.pop();
+    h.state.busy = false;
+    await h.tick(200);
+    await pending;
+    assert.equal(h.kernelStartup.hasStarted(), false);
+    assert.equal(main.workspaceRetry, true);
+    assert.equal(h.events.filter(event => event[0] === "stop-background").length, 1);
+    await main.startKernel("app", "base");
+    assert.equal(main.workspaceRetry, true);
+    h.state.choices.push({ name: "A", recent: false });
+    await main.startKernel("app", "base");
+    assert.equal(main.workspaceRetry, false);
+    assert.equal(main.workspaceChoices[0].name, "A");
+    assert.equal(kernelEvents(h).length, 0);
     const retry = main.startKernel("app", "base", "A");
     await flush();
     await h.tick(10);

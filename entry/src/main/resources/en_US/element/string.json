@@ -95,6 +95,10 @@
     {
       "name": "workspace_choice_error",
       "value": "Unable to open this workspace"
+    },
+    {
+      "name": "workspace_reload",
+      "value": "Reload"
     }
   ]
 }
