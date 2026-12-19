@@ -37,6 +37,11 @@ import {
   tabletViewportScript
 } from "./EditorBridge";
 
+interface WorkspaceChoice {
+  name: string;
+  recent: boolean;
+}
+
 interface BootProgressData {
   progress: number;
 }
@@ -80,7 +85,7 @@ struct Main {
   @State keyBoards: Map<number, inputDevice.KeyboardType> = new Map();
   @State mediaPlaybackRequiresUserGesture: boolean = false;
   @State kernelPortWaiting: boolean = false;
-  @State private workspaceNames: string[] = [];
+  @State private workspaceChoices: WorkspaceChoice[] = [];
   @State editMenuOptions: EditMenuOptions = {
     onCreateMenu: this.onCreateMenu,
     onMenuItemClick: this.onMenuItemClick
@@ -398,7 +403,7 @@ struct Main {
             this.removeBootPage();
           })
       }
-      if (this.workspaceNames.length > 0) {
+      if (this.workspaceChoices.length > 0) {
         Scroll() {
           Column({ space: 32 }) {
             Image($r("app.media.startIcon"))
@@ -407,7 +412,7 @@ struct Main {
               .objectFit(ImageFit.Contain)
               .accessibilityText($r("app.string.workspace_choice"))
             Column() {
-              ForEach(this.workspaceNames, (name: string, index: number) => {
+              ForEach(this.workspaceChoices, (choice: WorkspaceChoice, index: number) => {
                 if (index > 0) {
                   Divider().color($r("sys.color.ohos_id_color_list_separator")).padding({ left: 56 })
                 }
@@ -416,11 +421,11 @@ struct Main {
                     SymbolGlyph($r("sys.symbol.folder"))
                       .fontSize(22)
                       .fontColor([$r("sys.color.ohos_id_color_text_primary_activated")])
-                    Text(name)
+                    Text(choice.name)
                       .fontSize(17)
                       .fontColor($r("sys.color.ohos_id_color_text_primary"))
                       .layoutWeight(1)
-                    if (index === 0) {
+                    if (choice.recent) {
                       Text($r("app.string.workspace_recent"))
                         .fontSize(12)
                         .fontColor($r("sys.color.ohos_id_color_text_primary_activated"))
@@ -441,9 +446,9 @@ struct Main {
                 .backgroundColor(Color.Transparent)
                 .onClick(() => {
                   const filesDir = Utils.getContext().filesDir;
-                  void this.startKernel(filesDir, filesDir + "/workspaces", name);
+                  void this.startKernel(filesDir, filesDir + "/workspaces", choice.name);
                 })
-              }, (name: string) => name)
+              }, (choice: WorkspaceChoice) => choice.name)
             }
             .width("100%")
             .borderRadius(16)
@@ -646,16 +651,10 @@ struct Main {
     try {
       if (!kernelStartup.hasStarted()) {
         // 在申请后台运行和开始启动计时前选择工作空间，恢复页面时不重复启动。
-        if (!selected || !napi.chooseWorkspace(workspaceBaseDir, selected)) {
-          if (selected) {
-            this.getUIContext().getPromptAction().showToast({ message: $r("app.string.workspace_choice_error") });
-          }
-          this.workspaceNames = JSON.parse(napi.workspaceChoices(workspaceBaseDir)) as string[];
-          if (this.workspaceNames.length > 0) {
-            return;
-          }
+        if (!selected && this.loadWorkspaceChoices(workspaceBaseDir)) {
+          return;
         }
-        this.workspaceNames = [];
+        this.workspaceChoices = [];
         const context = getContext(this) as common.UIAbilityContext;
         const wantAgentInfo: wantAgent.WantAgentInfo = {
           wants: [{ bundleName: Utils.bundleName, abilityName: "EntryAbility" }],
@@ -676,12 +675,23 @@ struct Main {
         const localIPs = Utils.getIPAddressList();
         hilog.info(0x0000, "siyuan", "get local ips [" + localIPs + "]");
         const osVer: string = deviceInfo.osFullName.replace("OpenHarmony-", "");
-        const started = await kernelStartup.start(() => {
+        const started = await kernelStartup.start((): boolean => {
+          // 旧进程退出时会重新写入当前工作空间，必须等端口释放后再确认选择并立即启动。
+          if (selected && !napi.chooseWorkspace(workspaceBaseDir, selected)) {
+            this.getUIContext().getPromptAction().showToast({ message: $r("app.string.workspace_choice_error") });
+            if (this.loadWorkspaceChoices(workspaceBaseDir)) {
+              return false;
+            }
+          }
           napi.startKernel(appDir, workspaceBaseDir, localIPs, osVer);
+          return true;
         }, () => this.canStartKernel(), (waiting: boolean) => {
           this.kernelPortWaiting = waiting;
         });
         if (!started || !this.canStartKernel()) {
+          if (this.workspaceChoices.length > 0 && this.canStartKernel()) {
+            await backgroundTaskManager.stopBackgroundRunning(context);
+          }
           return;
         }
         LANSyncMDNS.shared.start(context);
@@ -705,6 +715,11 @@ struct Main {
       this.kernelStartInProgress = false;
       this.kernelPortWaiting = false;
     }
+  }
+
+  private loadWorkspaceChoices(base: string): boolean {
+    this.workspaceChoices = JSON.parse(napi.workspaceChoices(base)) as WorkspaceChoice[];
+    return this.workspaceChoices.length > 0;
   }
 
   private canStartKernel(): boolean {

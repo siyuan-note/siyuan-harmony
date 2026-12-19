@@ -16,7 +16,7 @@ export class KernelStartup {
   }
 
   // 同一进程只启动一次内核，取消的页面不会继续执行初始化。
-  async start(start: () => void, isActive: () => boolean, onWaiting: (waiting: boolean) => void): Promise<boolean> {
+  async start(start: () => boolean, isActive: () => boolean, onWaiting: (waiting: boolean) => void): Promise<boolean> {
     while (this.pending) {
       await this.pending;
     }
@@ -36,7 +36,7 @@ export class KernelStartup {
     }
   }
 
-  private async waitForPort(start: () => void, isActive: () => boolean,
+  private async waitForPort(start: () => boolean, isActive: () => boolean,
     onWaiting: (waiting: boolean) => void): Promise<boolean> {
     let checks = 0;
     try {
@@ -45,9 +45,8 @@ export class KernelStartup {
           if (!isActive()) {
             return false;
           }
-          start();
-          this.started = true;
-          return true;
+          this.started = start();
+          return this.started;
         }
         onWaiting(true);
         if (checks++ % 25 === 0) {

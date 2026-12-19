@@ -27,19 +27,19 @@ const createHarness = () => {
         workspaceChoices: () => JSON.stringify(state.choices || []),
         chooseWorkspace: (base, name) => {
             events.push(["choose", base, name]);
-            return (state.choices || []).includes(name);
+            return (state.choices || []).some(choice => choice.name === name);
         },
         isHttpServing: () => state.serving,
         isKernelPortAvailable: () => {
             if (state.probeError) { throw state.probeError; }
             return !state.busy;
         },
-        startKernel: (...args) => { events.push(["kernel", ...args]); state.serving = true; },
+        startKernel: (...args) => { events.push(["kernel", ...args]); state.serving = true; return true; },
     };
     const hilog = { info() {}, debug() {}, error() { events.push(["error"]); } };
     const context = {
         setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
-        napi, hilog,
+        napi, hilog, $r: name => name,
     };
     const evaluate = source => {
         const module = { exports: {} };
@@ -67,6 +67,7 @@ const createHarness = () => {
     };
     context.backgroundTaskManager = {
         BackgroundMode: { DATA_TRANSFER: 0 },
+        stopBackgroundRunning: async () => { events.push(["stop-background"]); },
         startBackgroundRunning: () => { events.push(["background"]); return background(); },
     };
     context.LANSyncMDNS = { shared: { start: () => events.push(["LAN"]) } };
@@ -82,6 +83,10 @@ const createHarness = () => {
     assert.ok(startupMethods.includes("kernelStartup.start"));
     const { Main } = evaluate(`export class Main {
         pageActive = true;
+        workspaceChoices = [];
+        getUIContext() {
+            return { getPromptAction: () => ({ showToast: options => events.push(["toast", options.message]) }) };
+        }
         kernelStartInProgress = false;
         kernelPortWaiting = false;
         loadBootPage() { events.push(["boot-page"]); }
@@ -273,22 +278,77 @@ test("renderer recovery still reloads the boot page when this process is serving
 
 test("workspace selection precedes background work and only the selected workspace starts", async () => {
     const h = createHarness();
-    h.state.choices = ["最近", "other"];
+    h.state.choices = [{ name: "最近", recent: true }, { name: "other", recent: false }];
     const main = new h.Main();
     await main.startKernel("app", "base");
-    assert.deepEqual(Array.from(main.workspaceNames), h.state.choices);
+    assert.deepEqual(JSON.parse(JSON.stringify(main.workspaceChoices)), h.state.choices);
     assert.deepEqual(h.events, []);
     const selected = main.startKernel("app", "base", "other");
     await flush();
     await h.tick(10);
     await selected;
-    assert.deepEqual(h.events[0], ["choose", "base", "other"]);
-    assert.equal(main.workspaceNames.length, 0);
+    assert.deepEqual(h.events[h.events.findIndex(event => event[0] === "kernel") - 1], ["choose", "base", "other"]);
+    assert.equal(main.workspaceChoices.length, 0);
     assert.equal(kernelEvents(h).length, 1);
     const resumed = main.startKernel("app", "base");
     await flush();
     await h.tick(10);
     await resumed;
     assert.equal(kernelEvents(h).length, 1);
-    assert.equal(main.workspaceNames.length, 0);
+    assert.equal(main.workspaceChoices.length, 0);
+});
+
+test("a rapid restart applies the selected workspace only after the old kernel finishes writing", async () => {
+    const h = createHarness();
+    h.state.busy = true;
+    h.state.choices = [{ name: "A/笔记", recent: true }, { name: "B/笔记", recent: false }];
+    const main = new h.Main();
+    let current = "A/笔记";
+    let opened;
+    const choose = h.napi.chooseWorkspace;
+    const start = h.napi.startKernel;
+    h.napi.chooseWorkspace = (base, name) => {
+        current = name;
+        return choose(base, name);
+    };
+    h.napi.startKernel = (...args) => {
+        opened = current;
+        return start(...args);
+    };
+    await main.startKernel("app", "base");
+    const pending = main.startKernel("app", "base", "B/笔记");
+    await flush();
+    assert.equal(main.kernelPortWaiting, true);
+    assert.equal(h.events.some(event => event[0] === "choose"), false);
+    current = "A/笔记"; // 旧进程完成退出同步，最后写回当前工作空间。
+    h.state.busy = false;
+    await h.tick(200);
+    await h.tick(10);
+    await pending;
+    assert.equal(opened, "B/笔记");
+    assert.equal(kernelEvents(h).length, 1);
+});
+
+test("a workspace removed during the port wait allows another choice without starting a kernel", async () => {
+    const h = createHarness();
+    h.state.busy = true;
+    h.state.choices = [{ name: "A", recent: false }, { name: "B", recent: true }];
+    const main = new h.Main();
+    await main.startKernel("app", "base");
+    const pending = main.startKernel("app", "base", "B");
+    await flush();
+    h.state.choices.pop();
+    h.state.busy = false;
+    await h.tick(200);
+    await pending;
+    assert.equal(h.kernelStartup.hasStarted(), false);
+    assert.equal(kernelEvents(h).length, 0);
+    assert.equal(main.workspaceChoices[0].name, "A");
+    assert.equal(main.workspaceChoices[0].recent, false);
+    assert.equal(h.events.some(event => event[0] === "stop-background"), true);
+    const retry = main.startKernel("app", "base", "A");
+    await flush();
+    await h.tick(10);
+    await retry;
+    assert.equal(kernelEvents(h).length, 1);
 });
