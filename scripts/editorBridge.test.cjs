@@ -101,6 +101,39 @@ test("only the trusted top-level editor and sign-in pages receive the JavaScript
     }
 });
 
+test("review hides only the phone status bar and keeps it hidden across delayed appearance updates", async () => {
+    const code = readFileSync(resolve(__dirname, "../entry/src/main/ets/pages/JSHarmony.ets"), "utf8");
+    const methods = code.slice(code.indexOf("private reviewFullscreen:"), code.indexOf("private parseColor("));
+    const calls = [];
+    const wnd = {
+        setWindowSystemBarProperties: async () => {},
+        setWindowBackgroundColor: () => {},
+        setWindowLayoutFullScreen: () => {},
+        setSpecificSystemBarEnabled: async (key, enabled) => calls.push([key, enabled]),
+    };
+    let phone = true;
+    let delayed;
+    const impl = runInNewContext(ts.transpileModule(`class Bridge { parseColor() { return 0; } ${methods} } new Bridge();`, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText, {
+        Utils: { isPhone: () => phone, isTablet: () => !phone, isPC: () => false, getContext: () => ({}) },
+        AppStorage: { get: () => wnd }, hilog: { info: () => {} }, window: { getLastWindow: async () => wnd },
+        setTimeout: callback => { delayed = callback; },
+    });
+    const editor = new EditorBridge(impl, { getLastJavascriptProxyCallingFrameUrl: () => mobile, getUrl: () => mobile }, capability);
+    assert.equal(editor.supportsReviewFullscreen(capability), true);
+    impl.changeStatusBarColor("#ffffffff", 0);
+    await Promise.resolve();
+    editor.setReviewFullscreen(capability, true);
+    editor.setReviewFullscreen(capability, true);
+    delayed();
+    editor.setReviewFullscreen(capability, false);
+    phone = false;
+    assert.equal(editor.supportsReviewFullscreen(capability), false);
+    editor.setReviewFullscreen(capability, true);
+    assert.deepEqual(calls, [["status", false], ["status", false], ["navigationIndicator", true], ["status", true]]);
+});
+
 test("native dispatch also verifies the actual calling URL and current editor page", () => {
     let caller = mobile;
     let current = mobile;

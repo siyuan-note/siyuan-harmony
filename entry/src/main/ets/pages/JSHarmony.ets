@@ -513,6 +513,29 @@ export struct JSHarmony {
     return callback;
   }
 
+  private reviewFullscreen: boolean = false;
+
+  supportsReviewFullscreen(): boolean {
+    return Utils.isPhone() && AppStorage.get<window.Window>('workspaceMainWindow') !== undefined;
+  }
+
+  setReviewFullscreen(enabled: boolean): void {
+    if (!Utils.isPhone() || this.reviewFullscreen === enabled) {
+      return;
+    }
+    const wnd = AppStorage.get<window.Window>('workspaceMainWindow');
+    if (wnd) {
+      this.reviewFullscreen = enabled;
+      this.applyStatusBarVisibility(wnd);
+    }
+  }
+
+  private applyStatusBarVisibility(wnd: window.Window): void {
+    wnd.setSpecificSystemBarEnabled('status', !this.reviewFullscreen).catch((e: BusinessError) => {
+      hilog.error(0x0000, "siyuan", "set status bar visibility failed: " + e);
+    });
+  }
+
   changeStatusBarColor(color: string, appearanceMode: number) {
     if (Utils.isTablet() || Utils.isPC()) {
       return;
@@ -537,7 +560,7 @@ export struct JSHarmony {
         wnd.setWindowLayoutFullScreen(false);
 
         setTimeout(() => {
-          wnd.setSpecificSystemBarEnabled('status', true);
+          this.applyStatusBarVisibility(wnd);
           wnd.setSpecificSystemBarEnabled('navigationIndicator', true);
         }, 256);
       } catch (e) {

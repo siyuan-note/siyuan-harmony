@@ -182,6 +182,7 @@ struct Main {
           }
         })
         .onPageBegin((event) => {
+          this.jsHarmony.setReviewFullscreen(false);
           this.tabletWindow?.setPage(undefined);
           this.windowControls?.disconnect();
           const url = event?.url;
@@ -235,6 +236,7 @@ struct Main {
           }
         })
         .onRenderExited(() => {
+          this.jsHarmony.setReviewFullscreen(false);
           this.tabletWindow?.setPage(undefined);
           this.windowControls?.disconnect();
           hilog.error(0x0000, "siyuan", "web render process exited");

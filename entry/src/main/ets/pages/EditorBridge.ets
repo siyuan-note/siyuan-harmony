@@ -14,7 +14,7 @@ const BRIDGE_NAME: string = "SiYuanHarmonyEditorNative";
 const BRIDGE_METHODS: string[] = [
   "exportByDefault", "openMarkdownEditor", "saveExportFile", "saveExportFileV2", "shareAsset",
   "openExternal", "openAuthURL", "getOIDCCallback", "print", "getScreenWidthPx", "getSystemFonts",
-  "changeStatusBarColor", "readClipboard", "readHTMLClipboard", "readSiYuanHTMLClipboard",
+  "supportsReviewFullscreen", "setReviewFullscreen", "changeStatusBarColor", "readClipboard", "readHTMLClipboard", "readSiYuanHTMLClipboard",
   "writeClipboard", "writeHTMLClipboard", "writeSiYuanHTMLClipboard", "returnDesktop", "exit",
   "showKeyboard", "hideKeyboard", "setWebViewFocusable", "setNativeTextSelectionMenuDisabled",
   "sendNotification", "cancelNotification"
@@ -158,6 +158,14 @@ export class EditorBridge {
 
   getSystemFonts(capability: string): Promise<string> {
     return this.trustedBridge(capability).getSystemFonts();
+  }
+
+  supportsReviewFullscreen(capability: string): boolean {
+    return this.trustedBridge(capability).supportsReviewFullscreen();
+  }
+
+  setReviewFullscreen(capability: string, enabled: boolean): void {
+    this.trustedBridge(capability).setReviewFullscreen(enabled);
   }
 
   changeStatusBarColor(capability: string, color: string, appearanceMode: number): void {
